@@ -19,7 +19,7 @@ Built with Material 3, Riverpod, and Supabase (Auth, Postgres row-locked RPCs, a
 
 | Demo 1 | Demo 2 |
 | :---: | :---: |
-| <a href="demos/abcd@gmail.comuser.mov"><img src="demos/demo1.gif" width="250" alt="Demo 1" /></a><br/>[Demo 1 (.mov)](demos/abcd@gmail.comuser.mov) | <a href="demos/ntttest333andguestuser.mp4"><img src="demos/demo2.gif" width="250" alt="Demo 2" /></a><br/>[Demo 2 (.mp4)](demos/ntttest333andguestuser.mp4) |
+| [Download Demo 1 (.mov, 34 MB)](https://github.com/NTJ3/praigo_hangouts/raw/main/demos/abcd@gmail.comuser.mov)<br>[View in repo](demos/abcd@gmail.comuser.mov) | [Download Demo 2 (.mp4, 36 MB)](https://github.com/NTJ3/praigo_hangouts/raw/main/demos/ntttest333andguestuser.mp4)<br>[View in repo](demos/ntttest333andguestuser.mp4) |
 
 
 ---
