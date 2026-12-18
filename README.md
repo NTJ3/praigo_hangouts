@@ -1,8 +1,17 @@
 # PRAiGO: Join a Hangout
-![CI](https://github.com/NTJ3/praigo_hangouts/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/NTJ3/praigo_hangouts/actions/workflows/ci.yml/badge.svg) ![Tests](https://img.shields.io/badge/tests-38%20passing-brightgreen) ![Flutter](https://img.shields.io/badge/Flutter-3.41.0-02569B?logo=flutter) ![Riverpod](https://img.shields.io/badge/state-Riverpod-0553B1) ![Supabase](https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase)
 
 A Flutter mobile app where students see hangouts starting in the next 6 hours, create one, and join or leave with live spot counts.
 Built with Material 3, Riverpod, and Supabase (Auth, Postgres row-locked RPCs, and Realtime).
+
+| Area | What's covered | Tests |
+|---|---|---|
+| Domain: join rules | join/leave, full, double join, started, host can't leave, last-spot race, check order | 9 |
+| Domain: validators | title/place/max people, past/too-far start time, midnight rollover, auth form | 12 |
+| Data | Supabase error mapping | 4 |
+| State | optimistic update, rollback, double-tap guard, stale refresh ignored, error before refresh | 7 |
+| UI | join updates spots, full disabled, auth screen flows | 6 |
+| **Total** | | **38** |
 
 Demo video: <link>
 
