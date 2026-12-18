@@ -1,0 +1,101 @@
+/// Per-field validation errors for creating a hangout.
+class HangoutValidationErrors {
+  const HangoutValidationErrors({
+    this.title,
+    this.place,
+    this.maxPeople,
+    this.startTime,
+  });
+
+  final String? title;
+  final String? place;
+  final String? maxPeople;
+  final String? startTime;
+
+  bool get isValid =>
+      title == null && place == null && maxPeople == null && startTime == null;
+}
+
+/// Validation rules for creating a hangout.
+class HangoutValidator {
+  const HangoutValidator._();
+
+  static const int maxTitleLength = 60;
+  static const int maxPlaceLength = 80;
+  static const int minPeople = 2;
+  static const int maxPeopleLimit = 50;
+  static const Duration maxLeadTime = Duration(hours: 6);
+
+  static String? validateTitle(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      return 'Title is required.';
+    }
+    if (trimmed.length > maxTitleLength) {
+      return 'Title must be $maxTitleLength characters or fewer.';
+    }
+    return null;
+  }
+
+  static String? validatePlace(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      return 'Place is required.';
+    }
+    if (trimmed.length > maxPlaceLength) {
+      return 'Place must be $maxPlaceLength characters or fewer.';
+    }
+    return null;
+  }
+
+  static String? validateMaxPeople(int value) {
+    if (value < minPeople || value > maxPeopleLimit) {
+      return 'Max people must be between $minPeople and $maxPeopleLimit.';
+    }
+    return null;
+  }
+
+  static String? validateStartTime(
+    DateTime startTime, {
+    required DateTime now,
+  }) {
+    if (!startTime.isAfter(now)) {
+      return 'Start time must be in the future.';
+    }
+    if (startTime.isAfter(now.add(maxLeadTime))) {
+      return 'Start time must be within the next 6 hours.';
+    }
+    return null;
+  }
+
+  /// Resolves a picked wall-clock time (`hour`, `minute`) relative to [now].
+  ///
+  /// If that clock time today is earlier than [now], it rolls over to tomorrow
+  /// (e.g., at 11 PM picking 1 AM resolves to tomorrow at 1 AM).
+  static DateTime resolvePickedTime(
+    DateTime now, {
+    required int hour,
+    required int minute,
+  }) {
+    final todayCandidate = DateTime(now.year, now.month, now.day, hour, minute);
+    if (todayCandidate.isBefore(now)) {
+      return DateTime(now.year, now.month, now.day + 1, hour, minute);
+    }
+    return todayCandidate;
+  }
+
+  static HangoutValidationErrors validate({
+    required String title,
+    required String place,
+    required int maxPeople,
+    required DateTime startTime,
+    required DateTime now,
+  }) {
+    return HangoutValidationErrors(
+      title: validateTitle(title),
+      place: validatePlace(place),
+      maxPeople: validateMaxPeople(maxPeople),
+      startTime: validateStartTime(startTime, now: now),
+    );
+  }
+}
