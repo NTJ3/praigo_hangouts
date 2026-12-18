@@ -10,8 +10,8 @@ class Hangout {
     required this.maxPeople,
     required this.creatorId,
     required Set<String> attendeeIds,
-  })  : startTime = startTime.isUtc ? startTime.toLocal() : startTime,
-        attendeeIds = Set<String>.unmodifiable(attendeeIds);
+  }) : startTime = startTime.isUtc ? startTime.toLocal() : startTime,
+       attendeeIds = Set<String>.unmodifiable(attendeeIds);
 
   final String id;
   final String title;
@@ -70,14 +70,14 @@ class Hangout {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        title,
-        place,
-        startTime,
-        maxPeople,
-        creatorId,
-        Object.hashAllUnordered(attendeeIds),
-      );
+    id,
+    title,
+    place,
+    startTime,
+    maxPeople,
+    creatorId,
+    Object.hashAllUnordered(attendeeIds),
+  );
 }
 
 bool _setEquals(Set<String> a, Set<String> b) {

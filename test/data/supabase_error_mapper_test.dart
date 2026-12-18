@@ -22,9 +22,7 @@ void main() {
       };
 
       for (final entry in cases.entries) {
-        final mapped = mapSupabaseError(
-          PostgrestException(message: entry.key),
-        );
+        final mapped = mapSupabaseError(PostgrestException(message: entry.key));
         expect(
           mapped.runtimeType,
           entry.value,
@@ -33,12 +31,15 @@ void main() {
       }
     });
 
-    test('maps unknown PostgrestException message to UnknownHangoutException', () {
-      final mapped = mapSupabaseError(
-        const PostgrestException(message: 'unexpected_db_error'),
-      );
-      expect(mapped, isA<UnknownHangoutException>());
-    });
+    test(
+      'maps unknown PostgrestException message to UnknownHangoutException',
+      () {
+        final mapped = mapSupabaseError(
+          const PostgrestException(message: 'unexpected_db_error'),
+        );
+        expect(mapped, isA<UnknownHangoutException>());
+      },
+    );
 
     test('maps socket and timeout errors to NetworkException', () {
       expect(

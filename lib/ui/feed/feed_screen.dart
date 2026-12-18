@@ -65,8 +65,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     _formatUserLabel(user),
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
@@ -138,9 +138,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
 
   Future<void> _openCreateScreen(BuildContext context) {
     return Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => const CreateHangoutScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const CreateHangoutScreen()),
     );
   }
 }

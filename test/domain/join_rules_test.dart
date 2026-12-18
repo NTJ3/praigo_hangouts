@@ -36,25 +36,22 @@ void main() {
       expect(initial.attendeeIds, {'host'});
     });
 
-    test('2. joining a full hangout throws HangoutFullException and input is unchanged', () {
-      final full = makeHangout(
-        maxPeople: 2,
-        attendeeIds: {'host', 'u1'},
-      );
+    test(
+      '2. joining a full hangout throws HangoutFullException and input is unchanged',
+      () {
+        final full = makeHangout(maxPeople: 2, attendeeIds: {'host', 'u1'});
 
-      expect(
-        () => rules.join(full, userId: 'u2', now: now),
-        throwsA(isA<HangoutFullException>()),
-      );
-      expect(full.attendeeIds, {'host', 'u1'});
-      expect(full.spotsLeft, 0);
-    });
+        expect(
+          () => rules.join(full, userId: 'u2', now: now),
+          throwsA(isA<HangoutFullException>()),
+        );
+        expect(full.attendeeIds, {'host', 'u1'});
+        expect(full.spotsLeft, 0);
+      },
+    );
 
     test('3. joining twice throws AlreadyJoinedException', () {
-      final hangout = makeHangout(
-        maxPeople: 4,
-        attendeeIds: {'host', 'u1'},
-      );
+      final hangout = makeHangout(maxPeople: 4, attendeeIds: {'host', 'u1'});
 
       expect(
         () => rules.join(hangout, userId: 'u1', now: now),
@@ -72,10 +69,7 @@ void main() {
     });
 
     test('5. leave frees a spot and the same user can join again', () {
-      final joined = makeHangout(
-        maxPeople: 2,
-        attendeeIds: {'host', 'u1'},
-      );
+      final joined = makeHangout(maxPeople: 2, attendeeIds: {'host', 'u1'});
 
       final afterLeave = rules.leave(joined, userId: 'u1', now: now);
       expect(afterLeave.attendeeIds, {'host'});
@@ -104,29 +98,32 @@ void main() {
       );
     });
 
-    test('8. last spot: user A joins successfully, then user B throws HangoutFullException', () {
-      final oneSpotLeft = makeHangout(maxPeople: 2);
+    test(
+      '8. last spot: user A joins successfully, then user B throws HangoutFullException',
+      () {
+        final oneSpotLeft = makeHangout(maxPeople: 2);
 
-      final afterA = rules.join(oneSpotLeft, userId: 'userA', now: now);
-      expect(afterA.isFull, isTrue);
-      expect(afterA.spotsLeft, 0);
+        final afterA = rules.join(oneSpotLeft, userId: 'userA', now: now);
+        expect(afterA.isFull, isTrue);
+        expect(afterA.spotsLeft, 0);
 
-      expect(
-        () => rules.join(afterA, userId: 'userB', now: now),
-        throwsA(isA<HangoutFullException>()),
-      );
-    });
+        expect(
+          () => rules.join(afterA, userId: 'userB', now: now),
+          throwsA(isA<HangoutFullException>()),
+        );
+      },
+    );
 
-    test('9. already joined user on a full hangout gets AlreadyJoinedException', () {
-      final full = makeHangout(
-        maxPeople: 2,
-        attendeeIds: {'host', 'u1'},
-      );
+    test(
+      '9. already joined user on a full hangout gets AlreadyJoinedException',
+      () {
+        final full = makeHangout(maxPeople: 2, attendeeIds: {'host', 'u1'});
 
-      expect(
-        () => rules.join(full, userId: 'u1', now: now),
-        throwsA(isA<AlreadyJoinedException>()),
-      );
-    });
+        expect(
+          () => rules.join(full, userId: 'u1', now: now),
+          throwsA(isA<AlreadyJoinedException>()),
+        );
+      },
+    );
   });
 }

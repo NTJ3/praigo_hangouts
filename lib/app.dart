@@ -19,9 +19,7 @@ class PraigoApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0F766E),
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E)),
       ),
       home: config.isConfigured
           ? const _AuthGate()
@@ -38,9 +36,7 @@ class _AuthGate extends ConsumerWidget {
     final authState = ref.watch(authStateProvider);
 
     return authState.when(
-      loading: () => const Scaffold(
-        body: CenteredLoadingView(),
-      ),
+      loading: () => const Scaffold(body: CenteredLoadingView()),
       error: (_, _) => const AuthScreen(),
       data: (user) => user == null ? const AuthScreen() : const FeedScreen(),
     );

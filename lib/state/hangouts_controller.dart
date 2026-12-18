@@ -35,8 +35,8 @@ class PendingHangoutIdsNotifier extends Notifier<Set<String>> {
 
 final pendingHangoutIdsProvider =
     NotifierProvider<PendingHangoutIdsNotifier, Set<String>>(
-  PendingHangoutIdsNotifier.new,
-);
+      PendingHangoutIdsNotifier.new,
+    );
 
 /// Manages upcoming hangouts, realtime updates, optimistic join/leave, and rollback.
 class HangoutsController extends AsyncNotifier<List<Hangout>> {
@@ -138,12 +138,14 @@ class HangoutsController extends AsyncNotifier<List<Hangout>> {
       for (final item in state.value ?? const <Hangout>[]) item.id: item,
     };
 
-    return fetched.map((serverHangout) {
-      if (pendingIds.contains(serverHangout.id)) {
-        return currentById[serverHangout.id] ?? serverHangout;
-      }
-      return serverHangout;
-    }).toList(growable: false);
+    return fetched
+        .map((serverHangout) {
+          if (pendingIds.contains(serverHangout.id)) {
+            return currentById[serverHangout.id] ?? serverHangout;
+          }
+          return serverHangout;
+        })
+        .toList(growable: false);
   }
 
   Future<void> join(String id) {
@@ -167,11 +169,12 @@ class HangoutsController extends AsyncNotifier<List<Hangout>> {
   Future<void> _mutateMembership(
     String id, {
     required Hangout Function(Hangout hangout, String userId, DateTime now)
-        applyLocal,
+    applyLocal,
     required Future<void> Function(
       HangoutRepository repository,
       String hangoutId,
-    ) callRemote,
+    )
+    callRemote,
   }) async {
     if (ref.read(pendingHangoutIdsProvider).contains(id)) {
       return;
@@ -228,6 +231,6 @@ class HangoutsController extends AsyncNotifier<List<Hangout>> {
 
 final hangoutsControllerProvider =
     AsyncNotifierProvider<HangoutsController, List<Hangout>>(
-  HangoutsController.new,
-  retry: (_, _) => null,
-);
+      HangoutsController.new,
+      retry: (_, _) => null,
+    );

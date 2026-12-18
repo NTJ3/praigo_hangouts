@@ -176,8 +176,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   ],
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed:
-                        formState.isSubmitting ? null : () => unawaited(_submit()),
+                    onPressed: formState.isSubmitting
+                        ? null
+                        : () => unawaited(_submit()),
                     child: formState.isSubmitting
                         ? const SizedBox(
                             width: 20,
@@ -219,7 +220,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _submit() {
-    return ref.read(authControllerProvider.notifier).submit(
+    return ref
+        .read(authControllerProvider.notifier)
+        .submit(
           email: _emailController.text,
           password: _passwordController.text,
           confirmPassword: _confirmPasswordController.text,

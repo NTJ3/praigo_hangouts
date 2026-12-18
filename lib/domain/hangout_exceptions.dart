@@ -27,7 +27,7 @@ final class HangoutStartedException extends HangoutException {
 
 final class CreatorCannotLeaveException extends HangoutException {
   const CreatorCannotLeaveException()
-      : super("Hosts can't leave their own hangout.");
+    : super("Hosts can't leave their own hangout.");
 }
 
 final class HangoutNotFoundException extends HangoutException {
@@ -44,7 +44,7 @@ final class StartTimeInPastException extends HangoutException {
 
 final class StartTimeTooFarException extends HangoutException {
   const StartTimeTooFarException()
-      : super('Start time must be within the next 6 hours.');
+    : super('Start time must be within the next 6 hours.');
 }
 
 final class NetworkException extends HangoutException {

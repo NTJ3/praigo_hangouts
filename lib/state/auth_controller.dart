@@ -45,8 +45,9 @@ class AuthFormState {
       isSubmitting: isSubmitting ?? this.isSubmitting,
       obscurePassword: obscurePassword ?? this.obscurePassword,
       errors: errors ?? this.errors,
-      errorMessage:
-          clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
+      errorMessage: clearErrorMessage
+          ? null
+          : (errorMessage ?? this.errorMessage),
       rawError: clearRawError ? null : (rawError ?? this.rawError),
       infoMessage: clearInfoMessage ? null : (infoMessage ?? this.infoMessage),
     );
@@ -254,5 +255,6 @@ class AuthController extends Notifier<AuthFormState> {
   }
 }
 
-final authControllerProvider =
-    NotifierProvider<AuthController, AuthFormState>(AuthController.new);
+final authControllerProvider = NotifierProvider<AuthController, AuthFormState>(
+  AuthController.new,
+);

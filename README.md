@@ -1,4 +1,5 @@
 # PRAiGO: Join a Hangout
+![CI](https://github.com/NTJ3/praigo_hangouts/actions/workflows/ci.yml/badge.svg)
 
 A Flutter mobile app where students see hangouts starting in the next 6 hours, create one, and join or leave with live spot counts.
 Built with Material 3, Riverpod, and Supabase (Auth, Postgres row-locked RPCs, and Realtime).
@@ -159,6 +160,8 @@ test/
 
 ## Tests
 
+Tests, static analysis and a format check run on every push via GitHub Actions (`.github/workflows/ci.yml`).
+
 38 tests passing (`flutter test --reporter expanded`, offline with fake repositories and a fixed clock):
 
 - **Domain (`21`)**
@@ -226,7 +229,25 @@ test/
 ## Product note
 
 ### Who this first screen is for, and what I left out on purpose
+It's for a student with a free gap in the next few hours who wants company without having to plan. They open the app with one question: "Is something happening soon that I can walk to, and is there room for me?" The feed answers only that: what, where, when and how many spots are left, soonest first, with one-tap Join. Creating should take about as long as saying it out loud: a title, a place, an "in 15 / 30 / 60 min" chip and a head count.
+
+Left out on purpose:
+- **Profiles, chat, photos.** These matter after people meet; they don't help the first hangout happen. Place and time are all the coordination needed.
+- **Maps and location.** On one campus, "Canteen" or "Library, 2nd floor" is enough.
+- **Notifications.** Useful later, but only once there are enough hangouts that a ping is a signal rather than noise.
+- **Categories, filters, search.** With a 6-hour window the list is short; filters would solve a problem we don't have yet.
+- **Edit/cancel and waitlists.** Real needs, but they come after we know people create and join at all.
 
 ### The number I'd watch in week one
+**Fill rate: the share of hangouts that get at least one other person to join before they start.**
+
+This is a two-sided product, and the creator side breaks first. Someone who posts "chai in 20" and gets nobody has a bad experience and probably won't post again. Fewer posts make an emptier feed, which means fewer joins. Fill rate shows whether that loop is closing.
+
+If it's low, I'd break it down by time of day and campus area before building anything. The likely fix is density, not features: launch in one hostel or department and push peak times like lunch and evenings.
 
 ### The biggest risk, and one change to reduce it
+**No-shows.** Joining costs one tap, so it's just as easy to join and not turn up. In small groups, one or two no-shows can leave the host sitting alone at the canteen, and the host is the person we most need to come back. No-shows also block real people: someone who would have come saw "Full" and moved on.
+
+**Change: a "Still coming?" check 15 minutes before the start.** People who joined get a one-tap confirm. Anyone who hasn't confirmed by 5 minutes before the start loses their spot, and it reopens on the feed. This keeps "spots left" honest, gives late deciders a real chance, and tells the host who's actually coming. I'd measure it by asking hosts afterwards "how many showed up?" and comparing that with confirmed counts.
+
+Safety is a close second. At launch I'd require a verified college email; the demo allows guests to make testing easy. That way everyone in a hangout is a known student from the same campus.

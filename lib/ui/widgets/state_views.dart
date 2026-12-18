@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Centered loading indicator used across bootstrap and feed states.
 class CenteredLoadingView extends StatelessWidget {
-  const CenteredLoadingView({
-    super.key,
-    this.label,
-  });
+  const CenteredLoadingView({super.key, this.label});
 
   final String? label;
 
@@ -18,10 +15,7 @@ class CenteredLoadingView extends StatelessWidget {
           const CircularProgressIndicator(),
           if (label != null) ...[
             const SizedBox(height: 16),
-            Text(
-              label!,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            Text(label!, style: Theme.of(context).textTheme.bodyMedium),
           ],
         ],
       ),

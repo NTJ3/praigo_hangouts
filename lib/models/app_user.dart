@@ -1,20 +1,12 @@
 /// Authenticated user identity (either email/password or anonymous guest).
 class AppUser {
-  const AppUser({
-    required this.id,
-    this.email,
-    required this.isGuest,
-  });
+  const AppUser({required this.id, this.email, required this.isGuest});
 
   final String id;
   final String? email;
   final bool isGuest;
 
-  AppUser copyWith({
-    String? id,
-    String? email,
-    bool? isGuest,
-  }) {
+  AppUser copyWith({String? id, String? email, bool? isGuest}) {
     return AppUser(
       id: id ?? this.id,
       email: email ?? this.email,

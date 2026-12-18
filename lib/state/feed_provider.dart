@@ -15,12 +15,13 @@ final feedProvider = Provider<AsyncValue<List<Hangout>>>((ref) {
   final hangoutsAsync = ref.watch(hangoutsControllerProvider);
 
   return hangoutsAsync.whenData((hangouts) {
-    final visible = hangouts
-        .where(
-          (h) => h.startTime.isAfter(now) && !h.startTime.isAfter(maxTime),
-        )
-        .toList(growable: false)
-      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+    final visible =
+        hangouts
+            .where(
+              (h) => h.startTime.isAfter(now) && !h.startTime.isAfter(maxTime),
+            )
+            .toList(growable: false)
+          ..sort((a, b) => a.startTime.compareTo(b.startTime));
     return visible;
   });
 });

@@ -139,10 +139,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
     );
   }
 
-  Future<bool> submit({
-    required String title,
-    required String place,
-  }) async {
+  Future<bool> submit({required String title, required String place}) async {
     if (state.isSubmitting) return false;
 
     final now = ref.read(clockProvider)();
@@ -166,7 +163,9 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
     );
 
     try {
-      await ref.read(hangoutRepositoryProvider).create(
+      await ref
+          .read(hangoutRepositoryProvider)
+          .create(
             NewHangout(
               title: title.trim(),
               place: place.trim(),
@@ -181,10 +180,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
     } on HangoutException catch (e) {
       debugPrint('CREATE ERROR: ${e.runtimeType}: $e');
       if (!ref.mounted) return false;
-      state = state.copyWith(
-        isSubmitting: false,
-        serverError: e.message,
-      );
+      state = state.copyWith(isSubmitting: false, serverError: e.message);
       return false;
     } catch (e) {
       debugPrint('CREATE ERROR: ${e.runtimeType}: $e');
@@ -200,6 +196,6 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
 
 final createHangoutControllerProvider =
     NotifierProvider<CreateHangoutController, CreateHangoutState>(
-  CreateHangoutController.new,
-  isAutoDispose: true,
-);
+      CreateHangoutController.new,
+      isAutoDispose: true,
+    );

@@ -34,17 +34,17 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
     final now = ref.watch(clockProvider)();
     final theme = Theme.of(context);
 
-    final isTomorrow = formState.startTime.day != now.day ||
+    final isTomorrow =
+        formState.startTime.day != now.day ||
         formState.startTime.month != now.month ||
         formState.startTime.year != now.year;
     final formattedStart = DateFormat.jm().format(formState.startTime);
-    final startPreview =
-        isTomorrow ? '$formattedStart (tomorrow)' : formattedStart;
+    final startPreview = isTomorrow
+        ? '$formattedStart (tomorrow)'
+        : formattedStart;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('New hangout'),
-      ),
+      appBar: AppBar(title: const Text('New hangout')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -80,10 +80,7 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
               onChanged: (_) => controller.clearPlaceError(),
             ),
             const SizedBox(height: 16),
-            Text(
-              'Start time',
-              style: theme.textTheme.titleSmall,
-            ),
+            Text('Start time', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -133,10 +130,7 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Max people',
-                        style: theme.textTheme.titleSmall,
-                      ),
+                      Text('Max people', style: theme.textTheme.titleSmall),
                       Text(
                         'Includes you as host (2–50)',
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -148,7 +142,8 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
                 ),
                 IconButton.outlined(
                   tooltip: 'Decrease max people',
-                  onPressed: formState.isSubmitting ||
+                  onPressed:
+                      formState.isSubmitting ||
                           formState.maxPeople <= HangoutValidator.minPeople
                       ? null
                       : controller.decrementMaxPeople,
@@ -165,9 +160,9 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
                 ),
                 IconButton.outlined(
                   tooltip: 'Increase max people',
-                  onPressed: formState.isSubmitting ||
-                          formState.maxPeople >=
-                              HangoutValidator.maxPeopleLimit
+                  onPressed:
+                      formState.isSubmitting ||
+                          formState.maxPeople >= HangoutValidator.maxPeopleLimit
                       ? null
                       : controller.incrementMaxPeople,
                   icon: const Icon(Icons.add),
@@ -201,7 +196,9 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
             ],
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: formState.isSubmitting ? null : () => unawaited(_submit()),
+              onPressed: formState.isSubmitting
+                  ? null
+                  : () => unawaited(_submit()),
               child: formState.isSubmitting
                   ? const SizedBox(
                       width: 20,
@@ -228,10 +225,9 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
   }
 
   Future<void> _submit() async {
-    final ok = await ref.read(createHangoutControllerProvider.notifier).submit(
-          title: _titleController.text,
-          place: _placeController.text,
-        );
+    final ok = await ref
+        .read(createHangoutControllerProvider.notifier)
+        .submit(title: _titleController.text, place: _placeController.text);
     if (!mounted) return;
     if (ok) {
       Navigator.of(context).pop();

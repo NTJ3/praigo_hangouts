@@ -62,10 +62,7 @@ void main() {
         ),
         isNotNull,
       );
-      expect(
-        HangoutValidator.validateStartTime(now, now: now),
-        isNotNull,
-      );
+      expect(HangoutValidator.validateStartTime(now, now: now), isNotNull);
     });
 
     test('start time more than 6 hours ahead fails', () {
@@ -85,30 +82,33 @@ void main() {
       );
     });
 
-    test('picked time earlier than now rolls over to tomorrow and is validated', () {
-      // At 11:00 PM, picking 1:00 AM resolves to tomorrow 1:00 AM (+2h -> valid).
-      final twoHoursAhead = HangoutValidator.resolvePickedTime(
-        now,
-        hour: 1,
-        minute: 0,
-      );
-      expect(twoHoursAhead, DateTime(2026, 12, 19, 1, 0));
-      expect(
-        HangoutValidator.validateStartTime(twoHoursAhead, now: now),
-        isNull,
-      );
+    test(
+      'picked time earlier than now rolls over to tomorrow and is validated',
+      () {
+        // At 11:00 PM, picking 1:00 AM resolves to tomorrow 1:00 AM (+2h -> valid).
+        final twoHoursAhead = HangoutValidator.resolvePickedTime(
+          now,
+          hour: 1,
+          minute: 0,
+        );
+        expect(twoHoursAhead, DateTime(2026, 12, 19, 1, 0));
+        expect(
+          HangoutValidator.validateStartTime(twoHoursAhead, now: now),
+          isNull,
+        );
 
-      // At 11:00 PM, picking 10:00 AM resolves to tomorrow 10:00 AM (+11h -> invalid).
-      final elevenHoursAhead = HangoutValidator.resolvePickedTime(
-        now,
-        hour: 10,
-        minute: 0,
-      );
-      expect(elevenHoursAhead, DateTime(2026, 12, 19, 10, 0));
-      expect(
-        HangoutValidator.validateStartTime(elevenHoursAhead, now: now),
-        isNotNull,
-      );
-    });
+        // At 11:00 PM, picking 10:00 AM resolves to tomorrow 10:00 AM (+11h -> invalid).
+        final elevenHoursAhead = HangoutValidator.resolvePickedTime(
+          now,
+          hour: 10,
+          minute: 0,
+        );
+        expect(elevenHoursAhead, DateTime(2026, 12, 19, 10, 0));
+        expect(
+          HangoutValidator.validateStartTime(elevenHoursAhead, now: now),
+          isNotNull,
+        );
+      },
+    );
   });
 }

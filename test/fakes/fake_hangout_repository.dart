@@ -32,8 +32,11 @@ class FakeHangoutRepository implements HangoutRepository {
   int leaveCalls = 0;
 
   /// Optional test hooks for simulating latency, races, or server errors.
-  Future<List<Hangout>> Function({required DateTime from, required DateTime to})?
-      onFetch;
+  Future<List<Hangout>> Function({
+    required DateTime from,
+    required DateTime to,
+  })?
+  onFetch;
   Future<void> Function(String hangoutId)? onBeforeJoin;
   Future<void> Function(String hangoutId)? onBeforeLeave;
   HangoutException? createError;

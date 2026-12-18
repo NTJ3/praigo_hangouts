@@ -6,10 +6,8 @@ import 'package:praigo_hangouts/models/app_user.dart';
 
 /// In-memory [AuthRepository] for unit and widget tests.
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({
-    AppUser? initialUser,
-    this.signUpCreatesSession = true,
-  }) : _currentUser = initialUser;
+  FakeAuthRepository({AppUser? initialUser, this.signUpCreatesSession = true})
+    : _currentUser = initialUser;
 
   AppUser? _currentUser;
   bool signUpCreatesSession;
@@ -41,7 +39,9 @@ class FakeAuthRepository implements AuthRepository {
     signUpCalls++;
     _throwIfConfigured();
     if (signUpCreatesSession) {
-      _emit(AppUser(id: 'user_${email.hashCode}', email: email, isGuest: false));
+      _emit(
+        AppUser(id: 'user_${email.hashCode}', email: email, isGuest: false),
+      );
     }
     return signUpCreatesSession;
   }

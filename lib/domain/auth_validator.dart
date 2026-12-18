@@ -1,10 +1,6 @@
 /// Per-field validation errors for sign-in and account creation forms.
 class AuthValidationErrors {
-  const AuthValidationErrors({
-    this.email,
-    this.password,
-    this.confirmPassword,
-  });
+  const AuthValidationErrors({this.email, this.password, this.confirmPassword});
 
   final String? email;
   final String? password;

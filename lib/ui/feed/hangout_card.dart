@@ -9,10 +9,7 @@ import '../../state/hangouts_controller.dart';
 import '../widgets/time_formatting.dart';
 
 class HangoutCard extends ConsumerWidget {
-  const HangoutCard({
-    super.key,
-    required this.hangout,
-  });
+  const HangoutCard({super.key, required this.hangout});
 
   final Hangout hangout;
 
@@ -206,22 +203,13 @@ class _ActionControl extends StatelessWidget {
     }
 
     if (isJoined) {
-      return OutlinedButton(
-        onPressed: onLeave,
-        child: const Text('Leave'),
-      );
+      return OutlinedButton(onPressed: onLeave, child: const Text('Leave'));
     }
 
     if (isFull) {
-      return const FilledButton(
-        onPressed: null,
-        child: Text('Full'),
-      );
+      return const FilledButton(onPressed: null, child: Text('Full'));
     }
 
-    return FilledButton(
-      onPressed: onJoin,
-      child: const Text('Join'),
-    );
+    return FilledButton(onPressed: onJoin, child: const Text('Join'));
   }
 }

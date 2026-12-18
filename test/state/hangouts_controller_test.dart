@@ -68,144 +68,165 @@ void main() {
   });
 
   group('HangoutsController', () {
-    test('join updates state optimistically before repository future completes', () async {
-      container = createContainer(
-        initialHangouts: [makeHangout(id: 'h1', maxPeople: 3)],
-      );
-      await container.read(hangoutsControllerProvider.future);
-
-      final gate = Completer<void>();
-      fakeRepo.onBeforeJoin = (_) => gate.future;
-
-      final joinFuture =
-          container.read(hangoutsControllerProvider.notifier).join('h1');
-
-      final optimistic =
-          container.read(hangoutsControllerProvider).requireValue.single;
-      expect(optimistic.spotsLeft, 1);
-      expect(optimistic.isJoinedBy('u1'), isTrue);
-      expect(container.read(pendingHangoutIdsProvider), {'h1'});
-
-      gate.complete();
-      await joinFuture;
-
-      expect(container.read(pendingHangoutIdsProvider), isEmpty);
-      final settled =
-          container.read(hangoutsControllerProvider).requireValue.single;
-      expect(settled.spotsLeft, 1);
-      expect(settled.isJoinedBy('u1'), isTrue);
-    });
-
-    test('concurrency: last spot taken before join reaches server rolls back and refreshes full state', () async {
-      container = createContainer(
-        userId: 'u1',
-        initialHangouts: [
-          makeHangout(
-            id: 'h1',
-            maxPeople: 2,
-            creatorId: 'host',
-            attendeeIds: {'host'},
-          ),
-        ],
-      );
-      await container.read(hangoutsControllerProvider.future);
-
-      final observedStates = <Hangout>[];
-      final sub = container.listen(hangoutsControllerProvider, (_, next) {
-        final list = next.value;
-        if (list != null && list.isNotEmpty) {
-          observedStates.add(list.single);
-        }
-      });
-
-      // Another user grabs the last spot on the server before u1's RPC executes.
-      fakeRepo.onBeforeJoin = (id) async {
-        final current = fakeRepo.getHangout(id)!;
-        fakeRepo.putHangout(
-          current.copyWith(attendeeIds: {...current.attendeeIds, 'u2'}),
+    test(
+      'join updates state optimistically before repository future completes',
+      () async {
+        container = createContainer(
+          initialHangouts: [makeHangout(id: 'h1', maxPeople: 3)],
         );
-      };
+        await container.read(hangoutsControllerProvider.future);
 
-      // Gate the follow-up refresh so we can verify join() throws before refresh finishes.
-      final refreshGate = Completer<void>();
-      fakeRepo.onFetch = ({required from, required to}) async {
-        await refreshGate.future;
-        return [fakeRepo.getHangout('h1')!];
-      };
+        final gate = Completer<void>();
+        fakeRepo.onBeforeJoin = (_) => gate.future;
 
-      await expectLater(
-        container.read(hangoutsControllerProvider.notifier).join('h1'),
-        throwsA(isA<HangoutFullException>()),
-      );
+        final joinFuture = container
+            .read(hangoutsControllerProvider.notifier)
+            .join('h1');
 
-      // Error reached caller and state rolled back while refresh is still in flight.
-      expect(refreshGate.isCompleted, isFalse);
-      expect(observedStates.length, 2);
-      expect(observedStates[0].isJoinedBy('u1'), isTrue);
-      expect(observedStates[1].attendeeIds, {'host'});
-      expect(container.read(pendingHangoutIdsProvider), isEmpty);
+        final optimistic = container
+            .read(hangoutsControllerProvider)
+            .requireValue
+            .single;
+        expect(optimistic.spotsLeft, 1);
+        expect(optimistic.isJoinedBy('u1'), isTrue);
+        expect(container.read(pendingHangoutIdsProvider), {'h1'});
 
-      // Complete the follow-up refresh and verify full state with u2.
-      refreshGate.complete();
-      await Future<void>.delayed(Duration.zero);
+        gate.complete();
+        await joinFuture;
 
-      expect(observedStates.length, 3);
-      expect(observedStates.last.isFull, isTrue);
-      expect(observedStates.last.attendeeIds, {'host', 'u2'});
+        expect(container.read(pendingHangoutIdsProvider), isEmpty);
+        final settled = container
+            .read(hangoutsControllerProvider)
+            .requireValue
+            .single;
+        expect(settled.spotsLeft, 1);
+        expect(settled.isJoinedBy('u1'), isTrue);
+      },
+    );
 
-      sub.close();
-    });
+    test(
+      'concurrency: last spot taken before join reaches server rolls back and refreshes full state',
+      () async {
+        container = createContainer(
+          userId: 'u1',
+          initialHangouts: [
+            makeHangout(
+              id: 'h1',
+              maxPeople: 2,
+              creatorId: 'host',
+              attendeeIds: {'host'},
+            ),
+          ],
+        );
+        await container.read(hangoutsControllerProvider.future);
 
-    test('double tap: two rapid join calls trigger exactly one repository call', () async {
-      container = createContainer(
-        initialHangouts: [makeHangout(id: 'h1', maxPeople: 4)],
-      );
-      await container.read(hangoutsControllerProvider.future);
+        final observedStates = <Hangout>[];
+        final sub = container.listen(hangoutsControllerProvider, (_, next) {
+          final list = next.value;
+          if (list != null && list.isNotEmpty) {
+            observedStates.add(list.single);
+          }
+        });
 
-      final gate = Completer<void>();
-      fakeRepo.onBeforeJoin = (_) => gate.future;
+        // Another user grabs the last spot on the server before u1's RPC executes.
+        fakeRepo.onBeforeJoin = (id) async {
+          final current = fakeRepo.getHangout(id)!;
+          fakeRepo.putHangout(
+            current.copyWith(attendeeIds: {...current.attendeeIds, 'u2'}),
+          );
+        };
 
-      final notifier = container.read(hangoutsControllerProvider.notifier);
-      final first = notifier.join('h1');
-      final second = notifier.join('h1');
+        // Gate the follow-up refresh so we can verify join() throws before refresh finishes.
+        final refreshGate = Completer<void>();
+        fakeRepo.onFetch = ({required from, required to}) async {
+          await refreshGate.future;
+          return [fakeRepo.getHangout('h1')!];
+        };
 
-      expect(fakeRepo.joinCalls, 1);
+        await expectLater(
+          container.read(hangoutsControllerProvider.notifier).join('h1'),
+          throwsA(isA<HangoutFullException>()),
+        );
 
-      gate.complete();
-      await Future.wait([first, second]);
+        // Error reached caller and state rolled back while refresh is still in flight.
+        expect(refreshGate.isCompleted, isFalse);
+        expect(observedStates.length, 2);
+        expect(observedStates[0].isJoinedBy('u1'), isTrue);
+        expect(observedStates[1].attendeeIds, {'host'});
+        expect(container.read(pendingHangoutIdsProvider), isEmpty);
 
-      expect(fakeRepo.joinCalls, 1);
-    });
+        // Complete the follow-up refresh and verify full state with u2.
+        refreshGate.complete();
+        await Future<void>.delayed(Duration.zero);
 
-    test('silent refresh while join is pending keeps optimistic version', () async {
-      container = createContainer(
-        initialHangouts: [makeHangout(id: 'h1', maxPeople: 3)],
-      );
-      await container.read(hangoutsControllerProvider.future);
+        expect(observedStates.length, 3);
+        expect(observedStates.last.isFull, isTrue);
+        expect(observedStates.last.attendeeIds, {'host', 'u2'});
 
-      final gate = Completer<void>();
-      fakeRepo.onBeforeJoin = (_) => gate.future;
+        sub.close();
+      },
+    );
 
-      final notifier = container.read(hangoutsControllerProvider.notifier);
-      final joinFuture = notifier.join('h1');
+    test(
+      'double tap: two rapid join calls trigger exactly one repository call',
+      () async {
+        container = createContainer(
+          initialHangouts: [makeHangout(id: 'h1', maxPeople: 4)],
+        );
+        await container.read(hangoutsControllerProvider.future);
 
-      // Server still has {'host'} because join hasn't completed on the server yet.
-      await notifier.silentRefresh();
+        final gate = Completer<void>();
+        fakeRepo.onBeforeJoin = (_) => gate.future;
 
-      final whilePending =
-          container.read(hangoutsControllerProvider).requireValue.single;
-      expect(whilePending.isJoinedBy('u1'), isTrue);
-      expect(whilePending.spotsLeft, 1);
-      expect(container.read(pendingHangoutIdsProvider), {'h1'});
+        final notifier = container.read(hangoutsControllerProvider.notifier);
+        final first = notifier.join('h1');
+        final second = notifier.join('h1');
 
-      gate.complete();
-      await joinFuture;
+        expect(fakeRepo.joinCalls, 1);
 
-      final after =
-          container.read(hangoutsControllerProvider).requireValue.single;
-      expect(after.isJoinedBy('u1'), isTrue);
-      expect(after.spotsLeft, 1);
-    });
+        gate.complete();
+        await Future.wait([first, second]);
+
+        expect(fakeRepo.joinCalls, 1);
+      },
+    );
+
+    test(
+      'silent refresh while join is pending keeps optimistic version',
+      () async {
+        container = createContainer(
+          initialHangouts: [makeHangout(id: 'h1', maxPeople: 3)],
+        );
+        await container.read(hangoutsControllerProvider.future);
+
+        final gate = Completer<void>();
+        fakeRepo.onBeforeJoin = (_) => gate.future;
+
+        final notifier = container.read(hangoutsControllerProvider.notifier);
+        final joinFuture = notifier.join('h1');
+
+        // Server still has {'host'} because join hasn't completed on the server yet.
+        await notifier.silentRefresh();
+
+        final whilePending = container
+            .read(hangoutsControllerProvider)
+            .requireValue
+            .single;
+        expect(whilePending.isJoinedBy('u1'), isTrue);
+        expect(whilePending.spotsLeft, 1);
+        expect(container.read(pendingHangoutIdsProvider), {'h1'});
+
+        gate.complete();
+        await joinFuture;
+
+        final after = container
+            .read(hangoutsControllerProvider)
+            .requireValue
+            .single;
+        expect(after.isJoinedBy('u1'), isTrue);
+        expect(after.spotsLeft, 1);
+      },
+    );
 
     test('older fetch response arriving after newer one is ignored', () async {
       final initial = makeHangout(id: 'h1', maxPeople: 3);
@@ -243,77 +264,74 @@ void main() {
       );
     });
 
-    test('leave as creator throws locally without calling repository', () async {
-      container = createContainer(
-        userId: 'host',
-        initialHangouts: [
-          makeHangout(
-            id: 'h1',
-            creatorId: 'host',
-            attendeeIds: {'host'},
-          ),
-        ],
-      );
-      await container.read(hangoutsControllerProvider.future);
+    test(
+      'leave as creator throws locally without calling repository',
+      () async {
+        container = createContainer(
+          userId: 'host',
+          initialHangouts: [
+            makeHangout(id: 'h1', creatorId: 'host', attendeeIds: {'host'}),
+          ],
+        );
+        await container.read(hangoutsControllerProvider.future);
 
-      await expectLater(
-        container.read(hangoutsControllerProvider.notifier).leave('h1'),
-        throwsA(isA<CreatorCannotLeaveException>()),
-      );
-      expect(fakeRepo.leaveCalls, 0);
-    });
+        await expectLater(
+          container.read(hangoutsControllerProvider.notifier).leave('h1'),
+          throwsA(isA<CreatorCannotLeaveException>()),
+        );
+        expect(fakeRepo.leaveCalls, 0);
+      },
+    );
 
-    test('feed filters out started and >6h hangouts, sorts ascending, and drops started on tick', () async {
-      final started = makeHangout(
-        id: 'started',
-        startTime: testNow.subtract(const Duration(seconds: 30)),
-      );
-      final in20Min = makeHangout(
-        id: 'soon',
-        startTime: testNow.add(const Duration(minutes: 20)),
-      );
-      final in10Min = makeHangout(
-        id: 'sooner',
-        startTime: testNow.add(const Duration(minutes: 10)),
-      );
-      final at6Hours = makeHangout(
-        id: 'edge6h',
-        startTime: testNow.add(const Duration(hours: 6)),
-      );
-      final beyond6Hours = makeHangout(
-        id: 'tooFar',
-        startTime: testNow.add(const Duration(hours: 6, minutes: 1)),
-      );
+    test(
+      'feed filters out started and >6h hangouts, sorts ascending, and drops started on tick',
+      () async {
+        final started = makeHangout(
+          id: 'started',
+          startTime: testNow.subtract(const Duration(seconds: 30)),
+        );
+        final in20Min = makeHangout(
+          id: 'soon',
+          startTime: testNow.add(const Duration(minutes: 20)),
+        );
+        final in10Min = makeHangout(
+          id: 'sooner',
+          startTime: testNow.add(const Duration(minutes: 10)),
+        );
+        final at6Hours = makeHangout(
+          id: 'edge6h',
+          startTime: testNow.add(const Duration(hours: 6)),
+        );
+        final beyond6Hours = makeHangout(
+          id: 'tooFar',
+          startTime: testNow.add(const Duration(hours: 6, minutes: 1)),
+        );
 
-      container = createContainer(
-        initialHangouts: [
-          started,
-          in20Min,
-          in10Min,
-          at6Hours,
-          beyond6Hours,
-        ],
-      );
+        container = createContainer(
+          initialHangouts: [started, in20Min, in10Min, at6Hours, beyond6Hours],
+        );
 
-      // Keep feedProvider alive via listen so ticker updates propagate cleanly.
-      final sub = container.listen(feedProvider, (_, _) {});
-      await container.read(hangoutsControllerProvider.future);
+        // Keep feedProvider alive via listen so ticker updates propagate cleanly.
+        final sub = container.listen(feedProvider, (_, _) {});
+        await container.read(hangoutsControllerProvider.future);
 
-      final initialFeed = container.read(feedProvider).requireValue;
-      expect(
-        initialFeed.map((h) => h.id).toList(),
-        ['sooner', 'soon', 'edge6h'],
-      );
+        final initialFeed = container.read(feedProvider).requireValue;
+        expect(initialFeed.map((h) => h.id).toList(), [
+          'sooner',
+          'soon',
+          'edge6h',
+        ]);
 
-      // Advance clock past `sooner` and emit a ticker tick.
-      testNow = testNow.add(const Duration(minutes: 15));
-      tickerController.add(1);
-      await Future<void>.delayed(Duration.zero);
+        // Advance clock past `sooner` and emit a ticker tick.
+        testNow = testNow.add(const Duration(minutes: 15));
+        tickerController.add(1);
+        await Future<void>.delayed(Duration.zero);
 
-      final afterTick = container.read(feedProvider).requireValue;
-      expect(afterTick.map((h) => h.id).toList(), ['soon', 'edge6h']);
+        final afterTick = container.read(feedProvider).requireValue;
+        expect(afterTick.map((h) => h.id).toList(), ['soon', 'edge6h']);
 
-      sub.close();
-    });
+        sub.close();
+      },
+    );
   });
 }

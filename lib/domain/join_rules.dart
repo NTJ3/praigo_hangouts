@@ -4,11 +4,7 @@ import 'hangout_exceptions.dart';
 /// Pure join/leave rules shared by optimistic UI updates and the fake repo.
 ///
 /// Check order matters so callers receive the most specific feedback first.
-Hangout join(
-  Hangout hangout, {
-  required String userId,
-  required DateTime now,
-}) {
+Hangout join(Hangout hangout, {required String userId, required DateTime now}) {
   if (hangout.hasStarted(now)) {
     throw const HangoutStartedException();
   }
@@ -19,9 +15,7 @@ Hangout join(
     throw const HangoutFullException();
   }
 
-  return hangout.copyWith(
-    attendeeIds: {...hangout.attendeeIds, userId},
-  );
+  return hangout.copyWith(attendeeIds: {...hangout.attendeeIds, userId});
 }
 
 /// Pure leave rule matching the server's check order.
