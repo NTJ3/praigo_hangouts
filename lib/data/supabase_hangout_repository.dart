@@ -1,0 +1,137 @@
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../models/hangout.dart';
+import '../models/new_hangout.dart';
+import 'hangout_repository.dart';
+import 'supabase_error_mapper.dart';
+
+/// Supabase-backed implementation of [HangoutRepository].
+class SupabaseHangoutRepository implements HangoutRepository {
+  SupabaseHangoutRepository(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  Future<List<Hangout>> fetchUpcoming({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    try {
+      final rows = await _client
+          .from('hangouts')
+          .select(
+            'id,title,place,start_time,max_people,creator_id,hangout_attendees(user_id)',
+          )
+          .gte('start_time', from.toUtc().toIso8601String())
+          .lte('start_time', to.toUtc().toIso8601String())
+          .order('start_time', ascending: true);
+
+      return rows.map(_mapHangout).toList(growable: false);
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
+  Future<void> create(NewHangout input) async {
+    try {
+      await _client.from('hangouts').insert({
+        'title': input.title.trim(),
+        'place': input.place.trim(),
+        'start_time': input.startTime.toUtc().toIso8601String(),
+        'max_people': input.maxPeople,
+      });
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
+  Future<void> join(String hangoutId) async {
+    try {
+      await _client.rpc<void>(
+        'join_hangout',
+        params: {'p_hangout_id': hangoutId},
+      );
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
+  Future<void> leave(String hangoutId) async {
+    try {
+      await _client.rpc<void>(
+        'leave_hangout',
+        params: {'p_hangout_id': hangoutId},
+      );
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
+  Stream<void> changes() {
+    late final StreamController<void> controller;
+    RealtimeChannel? channel;
+
+    controller = StreamController<void>.broadcast(
+      onListen: () {
+        final createdChannel = _client.channel('public:hangouts_feed');
+        createdChannel
+          ..onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'hangouts',
+            callback: (_) {
+              if (!controller.isClosed) {
+                controller.add(null);
+              }
+            },
+          )
+          ..onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'hangout_attendees',
+            callback: (_) {
+              if (!controller.isClosed) {
+                controller.add(null);
+              }
+            },
+          )
+          ..subscribe();
+        channel = createdChannel;
+      },
+      onCancel: () async {
+        final active = channel;
+        channel = null;
+        if (active != null) {
+          await _client.removeChannel(active);
+        }
+        await controller.close();
+      },
+    );
+
+    return controller.stream;
+  }
+
+  Hangout _mapHangout(Map<String, dynamic> row) {
+    final attendeesRaw = row['hangout_attendees'] as List<dynamic>? ?? const [];
+    final attendeeIds = attendeesRaw
+        .whereType<Map<String, dynamic>>()
+        .map((attendee) => attendee['user_id'] as String)
+        .toSet();
+
+    return Hangout(
+      id: row['id'] as String,
+      title: row['title'] as String,
+      place: row['place'] as String,
+      startTime: DateTime.parse(row['start_time'] as String).toLocal(),
+      maxPeople: (row['max_people'] as num).toInt(),
+      creatorId: row['creator_id'] as String,
+      attendeeIds: attendeeIds,
+    );
+  }
+}

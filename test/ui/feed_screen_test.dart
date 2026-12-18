@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:praigo_hangouts/core/clock.dart';
+import 'package:praigo_hangouts/models/app_user.dart';
+import 'package:praigo_hangouts/models/hangout.dart';
+import 'package:praigo_hangouts/state/auth_controller.dart';
+import 'package:praigo_hangouts/state/providers.dart';
+import 'package:praigo_hangouts/ui/feed/feed_screen.dart';
+
+import '../fakes/fake_hangout_repository.dart';
+
+void main() {
+  final testNow = DateTime(2026, 12, 18, 18, 0);
+
+  Widget buildTestApp(FakeHangoutRepository fakeRepo, AppUser user) {
+    return ProviderScope(
+      overrides: [
+        clockProvider.overrideWithValue(() => testNow),
+        tickerProvider.overrideWith((ref) => const Stream<int>.empty()),
+        currentUserProvider.overrideWithValue(user),
+        hangoutRepositoryProvider.overrideWithValue(fakeRepo),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(useMaterial3: true),
+        home: const FeedScreen(),
+      ),
+    );
+  }
+
+  testWidgets('tap Join updates spots chip and button becomes Leave; full hangout button is disabled',
+      (tester) async {
+    final openHangout = Hangout(
+      id: 'h1',
+      title: 'Coffee walk',
+      place: 'Blue Bottle',
+      startTime: testNow.add(const Duration(minutes: 25)),
+      maxPeople: 3,
+      creatorId: 'host1',
+      attendeeIds: {'host1'},
+    );
+    final fullHangout = Hangout(
+      id: 'h2',
+      title: 'Board games',
+      place: 'Game Haus',
+      startTime: testNow.add(const Duration(minutes: 45)),
+      maxPeople: 2,
+      creatorId: 'host2',
+      attendeeIds: {'host2', 'other'},
+    );
+
+    final fakeRepo = FakeHangoutRepository(
+      actingUserId: 'user_a1b2',
+      now: () => testNow,
+      initialHangouts: [openHangout, fullHangout],
+    );
+    addTearDown(fakeRepo.dispose);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        fakeRepo,
+        const AppUser(id: 'user_a1b2', isGuest: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Happening soon'), findsOneWidget);
+    expect(find.text('Guest · a1b2'), findsOneWidget);
+    expect(find.text('Coffee walk'), findsOneWidget);
+    expect(find.text('2 spots left'), findsOneWidget);
+    expect(find.text('Join'), findsOneWidget);
+
+    // Full hangout has a disabled "Full" button.
+    final fullButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Full'),
+    );
+    expect(fullButton.onPressed, isNull);
+
+    // Tap Join on the open hangout.
+    await tester.tap(find.widgetWithText(FilledButton, 'Join'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 spot left'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Leave'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Join'), findsNothing);
+    expect(fakeRepo.joinCalls, 1);
+
+    // Tap Leave to verify symmetric update.
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Leave'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 spots left'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Join'), findsOneWidget);
+    expect(fakeRepo.leaveCalls, 1);
+  });
+
+  testWidgets('concurrent join conflict shows SnackBar and updates card to Full',
+      (tester) async {
+    final lastSpotHangout = Hangout(
+      id: 'h1',
+      title: 'Ramen',
+      place: 'Ichiran',
+      startTime: testNow.add(const Duration(minutes: 20)),
+      maxPeople: 2,
+      creatorId: 'host',
+      attendeeIds: {'host'},
+    );
+
+    final fakeRepo = FakeHangoutRepository(
+      actingUserId: 'u1',
+      now: () => testNow,
+      initialHangouts: [lastSpotHangout],
+    );
+    fakeRepo.onBeforeJoin = (id) async {
+      final current = fakeRepo.getHangout(id)!;
+      fakeRepo.putHangout(
+        current.copyWith(attendeeIds: {...current.attendeeIds, 'u2'}),
+      );
+    };
+    addTearDown(fakeRepo.dispose);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        fakeRepo,
+        const AppUser(id: 'u1', email: 'u1@campus.edu', isGuest: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('u1@campus.edu'), findsOneWidget);
+    expect(find.text('1 spot left'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Join'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('This hangout just filled up.'), findsOneWidget);
+    final fullButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Full'),
+    );
+    expect(fullButton.onPressed, isNull);
+  });
+}
