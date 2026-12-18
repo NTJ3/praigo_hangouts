@@ -13,10 +13,13 @@ Built with Material 3, Riverpod, and Supabase (Auth, Postgres row-locked RPCs, a
 | UI | join updates spots, full disabled, auth screen flows | 6 |
 | **Total** | | **38** |
 
+---
+
+## Demo: 
 
 | Demo 1 | Demo 2 |
 | :---: | :---: |
-| <kbd><video src="demos/abcd@gmail.comuser.mov" width="250" controls></video></kbd> | <kbd><video src="demos/ntttest333andguestuser.mp4" width="250" controls></video></kbd> |
+| <a href="demos/abcd@gmail.comuser.mov"><img src="demos/demo1.gif" width="250" alt="Demo 1" /></a><br/>[Full video (.mov)](demos/abcd@gmail.comuser.mov) | <a href="demos/ntttest333andguestuser.mp4"><img src="demos/demo2.gif" width="250" alt="Demo 2" /></a><br/>[Full video (.mp4)](demos/ntttest333andguestuser.mp4) |
 
 
 ---
