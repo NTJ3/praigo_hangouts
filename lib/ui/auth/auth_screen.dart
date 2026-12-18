@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -147,6 +148,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         color: theme.colorScheme.error,
                       ),
                     ),
+                    if (kDebugMode && formState.rawError != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        formState.rawError!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ],
                   if (formState.infoMessage != null) ...[
                     const SizedBox(height: 12),

@@ -126,18 +126,32 @@ void main() {
         );
       };
 
+      // Gate the follow-up refresh so we can verify join() throws before refresh finishes.
+      final refreshGate = Completer<void>();
+      fakeRepo.onFetch = ({required from, required to}) async {
+        await refreshGate.future;
+        return [fakeRepo.getHangout('h1')!];
+      };
+
       await expectLater(
         container.read(hangoutsControllerProvider.notifier).join('h1'),
         throwsA(isA<HangoutFullException>()),
       );
 
-      // Observed optimistic join, rollback to {'host'}, then refresh showing full with {'host', 'u2'}.
-      expect(observedStates.length, greaterThanOrEqualTo(3));
+      // Error reached caller and state rolled back while refresh is still in flight.
+      expect(refreshGate.isCompleted, isFalse);
+      expect(observedStates.length, 2);
       expect(observedStates[0].isJoinedBy('u1'), isTrue);
       expect(observedStates[1].attendeeIds, {'host'});
+      expect(container.read(pendingHangoutIdsProvider), isEmpty);
+
+      // Complete the follow-up refresh and verify full state with u2.
+      refreshGate.complete();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(observedStates.length, 3);
       expect(observedStates.last.isFull, isTrue);
       expect(observedStates.last.attendeeIds, {'host', 'u2'});
-      expect(container.read(pendingHangoutIdsProvider), isEmpty);
 
       sub.close();
     });

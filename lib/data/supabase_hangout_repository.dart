@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/hangout.dart';
@@ -36,15 +37,18 @@ class SupabaseHangoutRepository implements HangoutRepository {
 
   @override
   Future<void> create(NewHangout input) async {
+    final payload = {
+      'title': input.title.trim(),
+      'place': input.place.trim(),
+      'start_time': input.startTime.toUtc().toIso8601String(),
+      'max_people': input.maxPeople,
+    };
+    debugPrint('CREATE PAYLOAD: $payload');
     try {
-      await _client.from('hangouts').insert({
-        'title': input.title.trim(),
-        'place': input.place.trim(),
-        'start_time': input.startTime.toUtc().toIso8601String(),
-        'max_people': input.maxPeople,
-      });
-    } catch (error) {
-      throw mapSupabaseError(error);
+      await _client.from('hangouts').insert(payload);
+    } catch (e) {
+      debugPrint('CREATE ERROR: ${e.runtimeType}: $e');
+      throw mapSupabaseError(e);
     }
   }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock.dart';
@@ -57,14 +58,17 @@ class HangoutsController extends AsyncNotifier<List<Hangout>> {
       _changesSubscription = null;
     });
 
-    _changesSubscription = repository.changes().listen((_) {
-      _debounceTimer?.cancel();
-      _debounceTimer = Timer(const Duration(milliseconds: 300), () {
-        if (ref.mounted) {
-          unawaited(silentRefresh());
-        }
-      });
-    });
+    _changesSubscription = repository.changes().listen(
+      (_) {
+        _debounceTimer?.cancel();
+        _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+          if (ref.mounted) unawaited(silentRefresh());
+        });
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Realtime error: $error');
+      },
+    );
 
     final generation = ++_fetchGeneration;
     final hangouts = await _fetchWindow(repository);
@@ -208,7 +212,7 @@ class HangoutsController extends AsyncNotifier<List<Hangout>> {
           state = AsyncData(_replaceById(latestList, previous));
         }
         ref.read(pendingHangoutIdsProvider.notifier).remove(id);
-        await silentRefresh();
+        unawaited(silentRefresh());
       }
       rethrow;
     }

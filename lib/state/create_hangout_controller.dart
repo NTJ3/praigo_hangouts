@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock.dart';
@@ -177,14 +178,16 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
       state = state.copyWith(isSubmitting: false);
       await ref.read(hangoutsControllerProvider.notifier).silentRefresh();
       return true;
-    } on HangoutException catch (error) {
+    } on HangoutException catch (e) {
+      debugPrint('CREATE ERROR: ${e.runtimeType}: $e');
       if (!ref.mounted) return false;
       state = state.copyWith(
         isSubmitting: false,
-        serverError: error.message,
+        serverError: e.message,
       );
       return false;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('CREATE ERROR: ${e.runtimeType}: $e');
       if (!ref.mounted) return false;
       state = state.copyWith(
         isSubmitting: false,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/auth_exceptions.dart';
@@ -30,8 +31,9 @@ class SupabaseAuthRepository implements AuthRepository {
         email: email.trim(),
         password: password,
       );
-    } catch (error) {
-      throw mapAuthError(error);
+    } catch (e) {
+      debugPrint('AUTH ERROR: ${e.runtimeType}: $e');
+      throw mapAuthError(e);
     }
   }
 
@@ -43,8 +45,9 @@ class SupabaseAuthRepository implements AuthRepository {
         password: password,
       );
       return response.session != null;
-    } catch (error) {
-      throw mapAuthError(error);
+    } catch (e) {
+      debugPrint('AUTH ERROR: ${e.runtimeType}: $e');
+      throw mapAuthError(e);
     }
   }
 
@@ -52,8 +55,9 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signInAsGuest() async {
     try {
       await _client.auth.signInAnonymously();
-    } catch (error) {
-      throw mapAuthError(error);
+    } catch (e) {
+      debugPrint('AUTH ERROR: ${e.runtimeType}: $e');
+      throw mapAuthError(e);
     }
   }
 
@@ -61,8 +65,9 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     try {
       await _client.auth.signOut();
-    } catch (error) {
-      throw mapAuthError(error);
+    } catch (e) {
+      debugPrint('AUTH ERROR: ${e.runtimeType}: $e');
+      throw mapAuthError(e);
     }
   }
 
@@ -83,13 +88,15 @@ AppAuthException mapAuthError(Object error) {
     return error;
   }
 
+  final rawError = '${error.runtimeType}: $error';
+
   if (error is AuthRetryableFetchException ||
       error is SocketException ||
       error is TimeoutException ||
       error is HttpException ||
       error is HandshakeException ||
       error.runtimeType.toString().contains('ClientException')) {
-    return const AuthNetworkException();
+    return AuthNetworkException(rawError: rawError);
   }
 
   if (error is AuthException) {
@@ -99,24 +106,24 @@ AppAuthException mapAuthError(Object error) {
     if (code == 'invalid_credentials' ||
         message.contains('invalid login credentials') ||
         message.contains('invalid credentials')) {
-      return const InvalidCredentialsException();
+      return InvalidCredentialsException(rawError: rawError);
     }
 
     if (code == 'user_already_exists' ||
         code == 'email_exists' ||
         message.contains('already registered') ||
         message.contains('already exists')) {
-      return const UserAlreadyRegisteredException();
+      return UserAlreadyRegisteredException(rawError: rawError);
     }
 
     if (code == 'weak_password' ||
         (message.contains('password') &&
             (message.contains('at least 6') || message.contains('weak')))) {
-      return const WeakPasswordException();
+      return WeakPasswordException(rawError: rawError);
     }
 
-    return const UnknownAuthException();
+    return UnknownAuthException(rawError: rawError);
   }
 
-  return const UnknownAuthException();
+  return UnknownAuthException(rawError: rawError);
 }

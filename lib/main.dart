@@ -9,6 +9,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   const config = AppConfig.fromEnvironment();
+  final urlHost = Uri.tryParse(config.supabaseUrl.trim())?.host ?? '';
+  debugPrint(
+    'Supabase config: urlNonEmpty=${config.supabaseUrl.trim().isNotEmpty} '
+    '(len=${config.supabaseUrl.length}, host=$urlHost), '
+    'keyNonEmpty=${config.supabaseKey.trim().isNotEmpty} '
+    '(len=${config.supabaseKey.length})',
+  );
+
   if (config.isConfigured) {
     await Supabase.initialize(
       url: config.supabaseUrl,

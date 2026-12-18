@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/auth_exceptions.dart';
@@ -15,6 +16,7 @@ class AuthFormState {
     this.obscurePassword = true,
     this.errors = const AuthValidationErrors(),
     this.errorMessage,
+    this.rawError,
     this.infoMessage,
   });
 
@@ -23,6 +25,7 @@ class AuthFormState {
   final bool obscurePassword;
   final AuthValidationErrors errors;
   final String? errorMessage;
+  final String? rawError;
   final String? infoMessage;
 
   AuthFormState copyWith({
@@ -32,6 +35,8 @@ class AuthFormState {
     AuthValidationErrors? errors,
     String? errorMessage,
     bool clearErrorMessage = false,
+    String? rawError,
+    bool clearRawError = false,
     String? infoMessage,
     bool clearInfoMessage = false,
   }) {
@@ -42,6 +47,7 @@ class AuthFormState {
       errors: errors ?? this.errors,
       errorMessage:
           clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
+      rawError: clearRawError ? null : (rawError ?? this.rawError),
       infoMessage: clearInfoMessage ? null : (infoMessage ?? this.infoMessage),
     );
   }
@@ -75,6 +81,7 @@ class AuthController extends Notifier<AuthFormState> {
       mode: mode,
       errors: const AuthValidationErrors(),
       clearErrorMessage: true,
+      clearRawError: true,
       clearInfoMessage: true,
     );
   }
@@ -86,11 +93,13 @@ class AuthController extends Notifier<AuthFormState> {
   void clearEmailError() {
     if (state.errors.email == null &&
         state.errorMessage == null &&
+        state.rawError == null &&
         state.infoMessage == null) {
       return;
     }
     state = state.copyWith(
       clearErrorMessage: true,
+      clearRawError: true,
       clearInfoMessage: true,
       errors: AuthValidationErrors(
         password: state.errors.password,
@@ -102,11 +111,13 @@ class AuthController extends Notifier<AuthFormState> {
   void clearPasswordError() {
     if (state.errors.password == null &&
         state.errorMessage == null &&
+        state.rawError == null &&
         state.infoMessage == null) {
       return;
     }
     state = state.copyWith(
       clearErrorMessage: true,
+      clearRawError: true,
       clearInfoMessage: true,
       errors: AuthValidationErrors(
         email: state.errors.email,
@@ -118,11 +129,13 @@ class AuthController extends Notifier<AuthFormState> {
   void clearConfirmPasswordError() {
     if (state.errors.confirmPassword == null &&
         state.errorMessage == null &&
+        state.rawError == null &&
         state.infoMessage == null) {
       return;
     }
     state = state.copyWith(
       clearErrorMessage: true,
+      clearRawError: true,
       clearInfoMessage: true,
       errors: AuthValidationErrors(
         email: state.errors.email,
@@ -150,6 +163,7 @@ class AuthController extends Notifier<AuthFormState> {
       state = state.copyWith(
         errors: errors,
         clearErrorMessage: true,
+        clearRawError: true,
         clearInfoMessage: true,
       );
       return;
@@ -159,6 +173,7 @@ class AuthController extends Notifier<AuthFormState> {
       isSubmitting: true,
       errors: const AuthValidationErrors(),
       clearErrorMessage: true,
+      clearRawError: true,
       clearInfoMessage: true,
     );
 
@@ -166,30 +181,33 @@ class AuthController extends Notifier<AuthFormState> {
     try {
       if (state.mode == AuthMode.signIn) {
         await repository.signIn(email.trim(), password);
-        if (!ref.mounted) return;
-        state = state.copyWith(isSubmitting: false);
       } else {
         final hasSession = await repository.signUp(email.trim(), password);
         if (!ref.mounted) return;
-        state = state.copyWith(
-          isSubmitting: false,
-          infoMessage: hasSession
-              ? null
-              : 'Check your email to confirm your account.',
-        );
+        if (!hasSession) {
+          state = state.copyWith(
+            infoMessage: 'Check your email to confirm your account.',
+          );
+        }
       }
-    } on AppAuthException catch (error) {
+    } on AppAuthException catch (e) {
+      debugPrint('AUTH ERROR: ${e.runtimeType}: $e');
       if (!ref.mounted) return;
       state = state.copyWith(
-        isSubmitting: false,
-        errorMessage: error.message,
+        errorMessage: e.message,
+        rawError: e.rawError ?? '${e.runtimeType}: $e',
       );
-    } catch (_) {
+    } catch (e) {
+      debugPrint('AUTH ERROR: ${e.runtimeType}: $e');
       if (!ref.mounted) return;
       state = state.copyWith(
-        isSubmitting: false,
         errorMessage: const UnknownAuthException().message,
+        rawError: '${e.runtimeType}: $e',
       );
+    } finally {
+      if (ref.mounted && state.isSubmitting) {
+        state = state.copyWith(isSubmitting: false);
+      }
     }
   }
 
@@ -200,25 +218,30 @@ class AuthController extends Notifier<AuthFormState> {
       isSubmitting: true,
       errors: const AuthValidationErrors(),
       clearErrorMessage: true,
+      clearRawError: true,
       clearInfoMessage: true,
     );
 
     try {
       await ref.read(authRepositoryProvider).signInAsGuest();
-      if (!ref.mounted) return;
-      state = state.copyWith(isSubmitting: false);
-    } on AppAuthException catch (error) {
+    } on AppAuthException catch (e) {
+      debugPrint('AUTH ERROR: ${e.runtimeType}: $e');
       if (!ref.mounted) return;
       state = state.copyWith(
-        isSubmitting: false,
-        errorMessage: error.message,
+        errorMessage: e.message,
+        rawError: e.rawError ?? '${e.runtimeType}: $e',
       );
-    } catch (_) {
+    } catch (e) {
+      debugPrint('AUTH ERROR: ${e.runtimeType}: $e');
       if (!ref.mounted) return;
       state = state.copyWith(
-        isSubmitting: false,
         errorMessage: const UnknownAuthException().message,
+        rawError: '${e.runtimeType}: $e',
       );
+    } finally {
+      if (ref.mounted && state.isSubmitting) {
+        state = state.copyWith(isSubmitting: false);
+      }
     }
   }
 
