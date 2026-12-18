@@ -30,11 +30,13 @@ migrate_working_dir/
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
-.flutter-plugins-dependencies
+.flutter-plugins*
 .pub-cache/
 .pub/
-/build/
+build/
 /coverage/
+android/local.properties
+ios/Flutter/ephemeral/
 
 # Symbolication related
 app.*.symbols
