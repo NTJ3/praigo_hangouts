@@ -19,7 +19,7 @@ Built with Material 3, Riverpod, and Supabase (Auth, Postgres row-locked RPCs, a
 
 | Demo 1 | Demo 2 |
 | :---: | :---: |
-| <a href="demos/abcd@gmail.comuser.mov"><img src="demos/demo1.gif" width="250" alt="Demo 1" /></a><br/>[Full video (.mov)](demos/abcd@gmail.comuser.mov) | <a href="demos/ntttest333andguestuser.mp4"><img src="demos/demo2.gif" width="250" alt="Demo 2" /></a><br/>[Full video (.mp4)](demos/ntttest333andguestuser.mp4) |
+| <a href="demos/abcd@gmail.comuser.mov"><img src="demos/demo1.gif" width="250" alt="Demo 1" /></a><br/>[Demo 1 (.mov)](demos/abcd@gmail.comuser.mov) | <a href="demos/ntttest333andguestuser.mp4"><img src="demos/demo2.gif" width="250" alt="Demo 2" /></a><br/>[Demo 2 (.mp4)](demos/ntttest333andguestuser.mp4) |
 
 
 ---
