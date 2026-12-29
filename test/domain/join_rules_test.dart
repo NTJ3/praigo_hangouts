@@ -125,5 +125,23 @@ void main() {
         );
       },
     );
+
+    test(
+      '10. joining or leaving a cancelled hangout throws HangoutCancelledException',
+      () {
+        final cancelled = makeHangout(
+          attendeeIds: {'host', 'u1'},
+        ).copyWith(cancelledAt: now.subtract(const Duration(minutes: 1)));
+
+        expect(
+          () => rules.join(cancelled, userId: 'u2', now: now),
+          throwsA(isA<HangoutCancelledException>()),
+        );
+        expect(
+          () => rules.leave(cancelled, userId: 'u1', now: now),
+          throwsA(isA<HangoutCancelledException>()),
+        );
+      },
+    );
   });
 }

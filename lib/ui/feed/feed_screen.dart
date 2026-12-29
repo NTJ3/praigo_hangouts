@@ -48,69 +48,77 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final feedAsync = ref.watch(feedProvider);
     final user = ref.watch(currentUserProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Happening soon'),
-        actions: [
-          if (user != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: Text(
-                    _formatUserLabel(user),
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Happening soon'),
+          actions: [
+            if (user != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
+                    child: Text(
+                      _formatUserLabel(user),
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
               ),
+            PopupMenuButton<_FeedMenuAction>(
+              onSelected: (action) {
+                if (action == _FeedMenuAction.signOut) {
+                  unawaited(_signOut());
+                }
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem<_FeedMenuAction>(
+                  value: _FeedMenuAction.signOut,
+                  child: Text('Sign out'),
+                ),
+              ],
             ),
-          PopupMenuButton<_FeedMenuAction>(
-            onSelected: (action) {
-              if (action == _FeedMenuAction.signOut) {
-                unawaited(_signOut());
-              }
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem<_FeedMenuAction>(
-                value: _FeedMenuAction.signOut,
-                child: Text('Sign out'),
-              ),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Upcoming'),
+              Tab(text: 'Ongoing'),
+              Tab(text: 'Completed'),
             ],
           ),
-        ],
-      ),
-      body: feedAsync.when(
-        loading: () => const CenteredLoadingView(),
-        error: (error, _) {
-          final message = error is HangoutException
-              ? error.message
-              : const UnknownHangoutException().message;
-          return CenteredErrorView(
-            title: "Couldn't load hangouts",
-            message: message,
-            onRetry: () {
-              unawaited(ref.read(hangoutsControllerProvider.notifier).retry());
-            },
-          );
-        },
-        data: (hangouts) => _FeedList(
-          hangouts: hangouts,
-          onRefresh: () =>
-              ref.read(hangoutsControllerProvider.notifier).refresh(),
-          onCreateTap: () => _openCreateScreen(context),
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openCreateScreen(context),
-        icon: const Icon(Icons.add),
-        label: const Text('New hangout'),
+        body: TabBarView(
+          children: [
+            _TabHangoutsView(
+              provider: upcomingProvider,
+              emptyMessage: 'Nothing happening soon. Start one!',
+              emptyIcon: Icons.groups_outlined,
+              onCreateTap: () => _openCreateScreen(context),
+            ),
+            _TabHangoutsView(
+              provider: ongoingProvider,
+              emptyMessage: 'Nothing live right now.',
+              emptyIcon: Icons.bolt_outlined,
+            ),
+            _TabHangoutsView(
+              provider: completedProvider,
+              emptyMessage: 'No past hangouts yet.',
+              emptyIcon: Icons.history,
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => _openCreateScreen(context),
+          icon: const Icon(Icons.add),
+          label: const Text('New hangout'),
+        ),
       ),
     );
   }
@@ -143,16 +151,63 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 }
 
+class _TabHangoutsView extends ConsumerWidget {
+  const _TabHangoutsView({
+    required this.provider,
+    required this.emptyMessage,
+    required this.emptyIcon,
+    this.onCreateTap,
+  });
+
+  final Provider<AsyncValue<List<Hangout>>> provider;
+  final String emptyMessage;
+  final IconData emptyIcon;
+  final VoidCallback? onCreateTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tabAsync = ref.watch(provider);
+
+    return tabAsync.when(
+      loading: () => const CenteredLoadingView(),
+      error: (error, _) {
+        final message = error is HangoutException
+            ? error.message
+            : const UnknownHangoutException().message;
+        return CenteredErrorView(
+          title: "Couldn't load hangouts",
+          message: message,
+          onRetry: () {
+            unawaited(ref.read(hangoutsControllerProvider.notifier).retry());
+          },
+        );
+      },
+      data: (hangouts) => _FeedList(
+        hangouts: hangouts,
+        emptyMessage: emptyMessage,
+        emptyIcon: emptyIcon,
+        onRefresh: () =>
+            ref.read(hangoutsControllerProvider.notifier).refresh(),
+        onCreateTap: onCreateTap,
+      ),
+    );
+  }
+}
+
 class _FeedList extends StatelessWidget {
   const _FeedList({
     required this.hangouts,
+    required this.emptyMessage,
+    required this.emptyIcon,
     required this.onRefresh,
-    required this.onCreateTap,
+    this.onCreateTap,
   });
 
   final List<Hangout> hangouts;
+  final String emptyMessage;
+  final IconData emptyIcon;
   final Future<void> Function() onRefresh;
-  final VoidCallback onCreateTap;
+  final VoidCallback? onCreateTap;
 
   @override
   Widget build(BuildContext context) {
@@ -165,24 +220,26 @@ class _FeedList extends StatelessWidget {
           children: [
             const SizedBox(height: 96),
             Icon(
-              Icons.groups_outlined,
+              emptyIcon,
               size: 56,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 16),
             Text(
-              'Nothing happening soon. Start one!',
+              emptyMessage,
               style: Theme.of(context).textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 20),
-            Center(
-              child: FilledButton.tonalIcon(
-                onPressed: onCreateTap,
-                icon: const Icon(Icons.add),
-                label: const Text('New hangout'),
+            if (onCreateTap != null) ...[
+              const SizedBox(height: 20),
+              Center(
+                child: FilledButton.tonalIcon(
+                  onPressed: onCreateTap,
+                  icon: const Icon(Icons.add),
+                  label: const Text('New hangout'),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       );

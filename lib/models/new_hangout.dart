@@ -5,6 +5,7 @@ class NewHangout {
     required this.place,
     required DateTime startTime,
     required this.maxPeople,
+    this.durationMinutes = 60,
   }) : startTime = startTime.isUtc ? startTime.toLocal() : startTime;
 
   final String title;
@@ -13,18 +14,21 @@ class NewHangout {
   /// Local start time of the hangout.
   final DateTime startTime;
   final int maxPeople;
+  final int durationMinutes;
 
   NewHangout copyWith({
     String? title,
     String? place,
     DateTime? startTime,
     int? maxPeople,
+    int? durationMinutes,
   }) {
     return NewHangout(
       title: title ?? this.title,
       place: place ?? this.place,
       startTime: startTime ?? this.startTime,
       maxPeople: maxPeople ?? this.maxPeople,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
     );
   }
 
@@ -35,9 +39,11 @@ class NewHangout {
         other.title == title &&
         other.place == place &&
         other.startTime == startTime &&
-        other.maxPeople == maxPeople;
+        other.maxPeople == maxPeople &&
+        other.durationMinutes == durationMinutes;
   }
 
   @override
-  int get hashCode => Object.hash(title, place, startTime, maxPeople);
+  int get hashCode =>
+      Object.hash(title, place, startTime, maxPeople, durationMinutes);
 }

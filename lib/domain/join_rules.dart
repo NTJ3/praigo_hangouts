@@ -4,7 +4,15 @@ import 'hangout_exceptions.dart';
 /// Pure join/leave rules shared by optimistic UI updates and the fake repo.
 ///
 /// Check order matters so callers receive the most specific feedback first.
-Hangout join(Hangout hangout, {required String userId, required DateTime now}) {
+Hangout join(
+  Hangout hangout, {
+  required String userId,
+  required DateTime now,
+  String? displayName,
+}) {
+  if (hangout.cancelledAt != null) {
+    throw const HangoutCancelledException();
+  }
   if (hangout.hasStarted(now)) {
     throw const HangoutStartedException();
   }
@@ -15,7 +23,16 @@ Hangout join(Hangout hangout, {required String userId, required DateTime now}) {
     throw const HangoutFullException();
   }
 
-  return hangout.copyWith(attendeeIds: {...hangout.attendeeIds, userId});
+  return hangout.copyWith(
+    attendees: [
+      ...hangout.attendees,
+      Attendee(
+        userId: userId,
+        displayName: displayName ?? userId,
+        joinedAt: now,
+      ),
+    ],
+  );
 }
 
 /// Pure leave rule matching the server's check order.
@@ -24,6 +41,9 @@ Hangout leave(
   required String userId,
   required DateTime now,
 }) {
+  if (hangout.cancelledAt != null) {
+    throw const HangoutCancelledException();
+  }
   if (hangout.isHostedBy(userId)) {
     throw const CreatorCannotLeaveException();
   }
@@ -35,6 +55,8 @@ Hangout leave(
   }
 
   return hangout.copyWith(
-    attendeeIds: hangout.attendeeIds.where((id) => id != userId).toSet(),
+    attendees: hangout.attendees
+        .where((attendee) => attendee.userId != userId)
+        .toList(growable: false),
   );
 }

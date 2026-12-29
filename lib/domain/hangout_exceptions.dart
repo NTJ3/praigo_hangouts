@@ -25,6 +25,19 @@ final class HangoutStartedException extends HangoutException {
   const HangoutStartedException() : super('This hangout has already started.');
 }
 
+final class HangoutCancelledException extends HangoutException {
+  const HangoutCancelledException() : super('This hangout was cancelled.');
+}
+
+final class NotHostException extends HangoutException {
+  const NotHostException() : super('Only the host can cancel this hangout.');
+}
+
+final class AlreadyCancelledException extends HangoutException {
+  const AlreadyCancelledException()
+    : super('This hangout is already cancelled.');
+}
+
 final class CreatorCannotLeaveException extends HangoutException {
   const CreatorCannotLeaveException()
     : super("Hosts can't leave their own hangout.");

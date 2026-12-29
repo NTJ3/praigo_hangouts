@@ -124,6 +124,38 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
               ),
             ],
             const SizedBox(height: 20),
+            Text('Duration', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final option in const [
+                  (minutes: 30, label: '30 min'),
+                  (minutes: 60, label: '1 h'),
+                  (minutes: 120, label: '2 h'),
+                  (minutes: 180, label: '3 h'),
+                ])
+                  ChoiceChip(
+                    label: Text(option.label),
+                    selected: formState.durationMinutes == option.minutes,
+                    onSelected: formState.isSubmitting
+                        ? null
+                        : (_) =>
+                              controller.selectDurationMinutes(option.minutes),
+                  ),
+              ],
+            ),
+            if (formState.errors.durationMinutes != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                formState.errors.durationMinutes!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
             Row(
               children: [
                 Expanded(

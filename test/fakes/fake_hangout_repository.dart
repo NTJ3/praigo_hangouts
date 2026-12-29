@@ -11,6 +11,7 @@ class FakeHangoutRepository implements HangoutRepository {
   FakeHangoutRepository({
     required this.actingUserId,
     required this.now,
+    this.actingDisplayName,
     List<Hangout> initialHangouts = const [],
   }) {
     for (final hangout in initialHangouts) {
@@ -19,6 +20,7 @@ class FakeHangoutRepository implements HangoutRepository {
   }
 
   String actingUserId;
+  String? actingDisplayName;
   DateTime Function() now;
 
   final Map<String, Hangout> _hangouts = {};
@@ -32,27 +34,20 @@ class FakeHangoutRepository implements HangoutRepository {
   int leaveCalls = 0;
 
   /// Optional test hooks for simulating latency, races, or server errors.
-  Future<List<Hangout>> Function({
-    required DateTime from,
-    required DateTime to,
-  })?
-  onFetch;
+  Future<List<Hangout>> Function({required DateTime from})? onFetch;
   Future<void> Function(String hangoutId)? onBeforeJoin;
   Future<void> Function(String hangoutId)? onBeforeLeave;
   HangoutException? createError;
 
   @override
-  Future<List<Hangout>> fetchUpcoming({
-    required DateTime from,
-    required DateTime to,
-  }) async {
+  Future<List<Hangout>> fetchHangouts({required DateTime from}) async {
     fetchCalls++;
     final customFetch = onFetch;
     if (customFetch != null) {
-      return customFetch(from: from, to: to);
+      return customFetch(from: from);
     }
     return _hangouts.values
-        .where((h) => !h.startTime.isBefore(from) && !h.startTime.isAfter(to))
+        .where((h) => !h.startTime.isBefore(from))
         .toList(growable: false)
       ..sort((a, b) => a.startTime.compareTo(b.startTime));
   }
@@ -77,9 +72,16 @@ class FakeHangoutRepository implements HangoutRepository {
       title: input.title.trim(),
       place: input.place.trim(),
       startTime: input.startTime,
+      durationMinutes: input.durationMinutes,
       maxPeople: input.maxPeople,
       creatorId: actingUserId,
-      attendeeIds: {actingUserId},
+      attendees: [
+        Attendee(
+          userId: actingUserId,
+          displayName: actingDisplayName ?? actingUserId,
+          joinedAt: currentNow,
+        ),
+      ],
     );
     emitChange();
   }
@@ -94,7 +96,12 @@ class FakeHangoutRepository implements HangoutRepository {
     if (existing == null) {
       throw const HangoutNotFoundException();
     }
-    final updated = rules.join(existing, userId: actingUserId, now: now());
+    final updated = rules.join(
+      existing,
+      userId: actingUserId,
+      now: now(),
+      displayName: actingDisplayName ?? actingUserId,
+    );
     _hangouts[hangoutId] = updated;
     emitChange();
   }

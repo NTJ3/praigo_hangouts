@@ -12,6 +12,7 @@ class CreateHangoutState {
   const CreateHangoutState({
     required this.startTime,
     this.selectedQuickMinutes = 30,
+    this.durationMinutes = 60,
     this.maxPeople = 4,
     this.isSubmitting = false,
     this.errors = const HangoutValidationErrors(),
@@ -20,6 +21,7 @@ class CreateHangoutState {
 
   final DateTime startTime;
   final int? selectedQuickMinutes;
+  final int durationMinutes;
   final int maxPeople;
   final bool isSubmitting;
   final HangoutValidationErrors errors;
@@ -29,6 +31,7 @@ class CreateHangoutState {
     DateTime? startTime,
     int? selectedQuickMinutes,
     bool clearQuickMinutes = false,
+    int? durationMinutes,
     int? maxPeople,
     bool? isSubmitting,
     HangoutValidationErrors? errors,
@@ -40,6 +43,7 @@ class CreateHangoutState {
       selectedQuickMinutes: clearQuickMinutes
           ? null
           : (selectedQuickMinutes ?? this.selectedQuickMinutes),
+      durationMinutes: durationMinutes ?? this.durationMinutes,
       maxPeople: maxPeople ?? this.maxPeople,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       errors: errors ?? this.errors,
@@ -88,6 +92,19 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
       errors: HangoutValidationErrors(
         title: state.errors.title,
         place: state.errors.place,
+        maxPeople: state.errors.maxPeople,
+      ),
+    );
+  }
+
+  void selectDurationMinutes(int minutes) {
+    state = state.copyWith(
+      durationMinutes: minutes,
+      clearServerError: true,
+      errors: HangoutValidationErrors(
+        title: state.errors.title,
+        place: state.errors.place,
+        startTime: state.errors.startTime,
         maxPeople: state.errors.maxPeople,
       ),
     );
@@ -149,6 +166,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
       maxPeople: state.maxPeople,
       startTime: state.startTime,
       now: now,
+      durationMinutes: state.durationMinutes,
     );
 
     if (!errors.isValid) {
@@ -171,6 +189,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
               place: place.trim(),
               startTime: state.startTime,
               maxPeople: state.maxPeople,
+              durationMinutes: state.durationMinutes,
             ),
           );
       if (!ref.mounted) return true;

@@ -138,7 +138,7 @@ void main() {
 
         // Gate the follow-up refresh so we can verify join() throws before refresh finishes.
         final refreshGate = Completer<void>();
-        fakeRepo.onFetch = ({required from, required to}) async {
+        fakeRepo.onFetch = ({required from}) async {
           await refreshGate.future;
           return [fakeRepo.getHangout('h1')!];
         };
@@ -237,7 +237,7 @@ void main() {
       final newerFetch = Completer<List<Hangout>>();
       var callIndex = 0;
 
-      fakeRepo.onFetch = ({required from, required to}) {
+      fakeRepo.onFetch = ({required from}) {
         callIndex++;
         return callIndex == 1 ? olderFetch.future : newerFetch.future;
       };
@@ -284,53 +284,87 @@ void main() {
     );
 
     test(
-      'feed filters out started and >6h hangouts, sorts ascending, and drops started on tick',
+      'tab providers sort correctly, place hangouts in the right tab, and update on tick',
       () async {
-        final started = makeHangout(
-          id: 'started',
-          startTime: testNow.subtract(const Duration(seconds: 30)),
+        final upcomingLate = makeHangout(
+          id: 'up_late',
+          startTime: testNow.add(const Duration(minutes: 40)),
         );
-        final in20Min = makeHangout(
-          id: 'soon',
-          startTime: testNow.add(const Duration(minutes: 20)),
-        );
-        final in10Min = makeHangout(
-          id: 'sooner',
+        final upcomingSoon = makeHangout(
+          id: 'up_soon',
           startTime: testNow.add(const Duration(minutes: 10)),
         );
-        final at6Hours = makeHangout(
-          id: 'edge6h',
-          startTime: testNow.add(const Duration(hours: 6)),
-        );
-        final beyond6Hours = makeHangout(
-          id: 'tooFar',
-          startTime: testNow.add(const Duration(hours: 6, minutes: 1)),
-        );
+        final ongoingEndsLater = makeHangout(
+          id: 'on_later',
+          startTime: testNow.subtract(const Duration(minutes: 10)),
+        ).copyWith(durationMinutes: 60);
+        final ongoingEndsSooner = makeHangout(
+          id: 'on_sooner',
+          startTime: testNow.subtract(const Duration(minutes: 50)),
+        ).copyWith(durationMinutes: 60);
+        final completedOld = makeHangout(
+          id: 'comp_old',
+          startTime: testNow.subtract(const Duration(hours: 3)),
+        ).copyWith(durationMinutes: 60);
+        final completedRecent = makeHangout(
+          id: 'comp_recent',
+          startTime: testNow.subtract(const Duration(hours: 2)),
+        ).copyWith(durationMinutes: 60);
+        final cancelledFuture = makeHangout(
+          id: 'cancelled_future',
+          startTime: testNow.add(const Duration(minutes: 20)),
+        ).copyWith(cancelledAt: testNow.subtract(const Duration(minutes: 5)));
 
         container = createContainer(
-          initialHangouts: [started, in20Min, in10Min, at6Hours, beyond6Hours],
+          initialHangouts: [
+            upcomingLate,
+            upcomingSoon,
+            ongoingEndsLater,
+            ongoingEndsSooner,
+            completedOld,
+            completedRecent,
+            cancelledFuture,
+          ],
         );
 
-        // Keep feedProvider alive via listen so ticker updates propagate cleanly.
-        final sub = container.listen(feedProvider, (_, _) {});
+        final subUp = container.listen(upcomingProvider, (_, _) {});
+        final subOn = container.listen(ongoingProvider, (_, _) {});
+        final subComp = container.listen(completedProvider, (_, _) {});
         await container.read(hangoutsControllerProvider.future);
 
-        final initialFeed = container.read(feedProvider).requireValue;
-        expect(initialFeed.map((h) => h.id).toList(), [
-          'sooner',
-          'soon',
-          'edge6h',
+        expect(container.read(upcomingProvider).requireValue.map((h) => h.id), [
+          'up_soon',
+          'up_late',
         ]);
+        expect(container.read(ongoingProvider).requireValue.map((h) => h.id), [
+          'on_sooner',
+          'on_later',
+        ]);
+        expect(
+          container.read(completedProvider).requireValue.map((h) => h.id),
+          ['cancelled_future', 'comp_recent', 'comp_old'],
+        );
 
-        // Advance clock past `sooner` and emit a ticker tick.
+        // Advance clock by 15 min: up_soon becomes ongoing; on_sooner completes.
         testNow = testNow.add(const Duration(minutes: 15));
         tickerController.add(1);
         await Future<void>.delayed(Duration.zero);
 
-        final afterTick = container.read(feedProvider).requireValue;
-        expect(afterTick.map((h) => h.id).toList(), ['soon', 'edge6h']);
+        expect(container.read(upcomingProvider).requireValue.map((h) => h.id), [
+          'up_late',
+        ]);
+        expect(container.read(ongoingProvider).requireValue.map((h) => h.id), [
+          'on_later',
+          'up_soon',
+        ]);
+        expect(
+          container.read(completedProvider).requireValue.map((h) => h.id),
+          ['cancelled_future', 'on_sooner', 'comp_recent', 'comp_old'],
+        );
 
-        sub.close();
+        subUp.close();
+        subOn.close();
+        subComp.close();
       },
     );
   });

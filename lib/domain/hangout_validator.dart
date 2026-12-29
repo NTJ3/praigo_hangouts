@@ -5,15 +5,21 @@ class HangoutValidationErrors {
     this.place,
     this.maxPeople,
     this.startTime,
+    this.durationMinutes,
   });
 
   final String? title;
   final String? place;
   final String? maxPeople;
   final String? startTime;
+  final String? durationMinutes;
 
   bool get isValid =>
-      title == null && place == null && maxPeople == null && startTime == null;
+      title == null &&
+      place == null &&
+      maxPeople == null &&
+      startTime == null &&
+      durationMinutes == null;
 }
 
 /// Validation rules for creating a hangout.
@@ -24,6 +30,8 @@ class HangoutValidator {
   static const int maxPlaceLength = 80;
   static const int minPeople = 2;
   static const int maxPeopleLimit = 50;
+  static const int minDurationMinutes = 15;
+  static const int maxDurationMinutes = 240;
   static const Duration maxLeadTime = Duration(hours: 6);
 
   static String? validateTitle(String raw) {
@@ -68,6 +76,14 @@ class HangoutValidator {
     return null;
   }
 
+  static String? validateDuration(int durationMinutes) {
+    if (durationMinutes < minDurationMinutes ||
+        durationMinutes > maxDurationMinutes) {
+      return 'Duration must be between $minDurationMinutes and $maxDurationMinutes minutes.';
+    }
+    return null;
+  }
+
   /// Resolves a picked wall-clock time (`hour`, `minute`) relative to [now].
   ///
   /// If that clock time today is earlier than [now], it rolls over to tomorrow
@@ -90,12 +106,14 @@ class HangoutValidator {
     required int maxPeople,
     required DateTime startTime,
     required DateTime now,
+    int durationMinutes = 60,
   }) {
     return HangoutValidationErrors(
       title: validateTitle(title),
       place: validatePlace(place),
       maxPeople: validateMaxPeople(maxPeople),
       startTime: validateStartTime(startTime, now: now),
+      durationMinutes: validateDuration(durationMinutes),
     );
   }
 }

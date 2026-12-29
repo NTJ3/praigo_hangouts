@@ -21,6 +21,16 @@ String formatStartTime(DateTime startTime, {required DateTime now}) {
   return 'in $hours hr $minutes min · $absolute';
 }
 
+/// Formats an end time such as "7:30 PM".
+String formatEndTime(DateTime endTime) => DateFormat.jm().format(endTime);
+
+/// Formats a start–end time range such as "6:30 PM – 7:30 PM".
+String formatTimeRange(DateTime startTime, DateTime endTime) {
+  final start = DateFormat.jm().format(startTime);
+  final end = DateFormat.jm().format(endTime);
+  return '$start – $end';
+}
+
 /// Formats spots left text for the hangout card badge.
 String formatSpotsLeft(int spotsLeft) {
   if (spotsLeft <= 0) return 'Full';

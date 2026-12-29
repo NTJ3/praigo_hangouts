@@ -15,18 +15,14 @@ class SupabaseHangoutRepository implements HangoutRepository {
   final SupabaseClient _client;
 
   @override
-  Future<List<Hangout>> fetchUpcoming({
-    required DateTime from,
-    required DateTime to,
-  }) async {
+  Future<List<Hangout>> fetchHangouts({required DateTime from}) async {
     try {
       final rows = await _client
           .from('hangouts')
           .select(
-            'id,title,place,start_time,max_people,creator_id,hangout_attendees(user_id)',
+            'id,title,place,start_time,duration_minutes,cancelled_at,max_people,creator_id,hangout_attendees(user_id,display_name,joined_at)',
           )
           .gte('start_time', from.toUtc().toIso8601String())
-          .lte('start_time', to.toUtc().toIso8601String())
           .order('start_time', ascending: true);
 
       return rows.map(_mapHangout).toList(growable: false);
@@ -41,6 +37,7 @@ class SupabaseHangoutRepository implements HangoutRepository {
       'title': input.title.trim(),
       'place': input.place.trim(),
       'start_time': input.startTime.toUtc().toIso8601String(),
+      'duration_minutes': input.durationMinutes,
       'max_people': input.maxPeople,
     };
     debugPrint('CREATE PAYLOAD: $payload');
@@ -122,20 +119,34 @@ class SupabaseHangoutRepository implements HangoutRepository {
   }
 
   Hangout _mapHangout(Map<String, dynamic> row) {
+    final startTime = DateTime.parse(row['start_time'] as String).toLocal();
+    final cancelledRaw = row['cancelled_at'] as String?;
     final attendeesRaw = row['hangout_attendees'] as List<dynamic>? ?? const [];
-    final attendeeIds = attendeesRaw
-        .whereType<Map<String, dynamic>>()
-        .map((attendee) => attendee['user_id'] as String)
-        .toSet();
+    final attendees = attendeesRaw.whereType<Map<String, dynamic>>().map((
+      attendee,
+    ) {
+      final joinedRaw = attendee['joined_at'] as String?;
+      return Attendee(
+        userId: attendee['user_id'] as String,
+        displayName: (attendee['display_name'] as String?) ?? 'Guest',
+        joinedAt: joinedRaw == null
+            ? startTime
+            : DateTime.parse(joinedRaw).toLocal(),
+      );
+    }).toList()..sort((a, b) => a.joinedAt.compareTo(b.joinedAt));
 
     return Hangout(
       id: row['id'] as String,
       title: row['title'] as String,
       place: row['place'] as String,
-      startTime: DateTime.parse(row['start_time'] as String).toLocal(),
+      startTime: startTime,
+      durationMinutes: (row['duration_minutes'] as num?)?.toInt() ?? 60,
+      cancelledAt: cancelledRaw == null
+          ? null
+          : DateTime.parse(cancelledRaw).toLocal(),
       maxPeople: (row['max_people'] as num).toInt(),
       creatorId: row['creator_id'] as String,
-      attendeeIds: attendeeIds,
+      attendees: attendees,
     );
   }
 }

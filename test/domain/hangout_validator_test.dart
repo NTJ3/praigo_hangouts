@@ -82,6 +82,13 @@ void main() {
       );
     });
 
+    test('duration must be between 15 and 240 minutes inclusive', () {
+      expect(HangoutValidator.validateDuration(14), isNotNull);
+      expect(HangoutValidator.validateDuration(15), isNull);
+      expect(HangoutValidator.validateDuration(240), isNull);
+      expect(HangoutValidator.validateDuration(241), isNotNull);
+    });
+
     test(
       'picked time earlier than now rolls over to tomorrow and is validated',
       () {

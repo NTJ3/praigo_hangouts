@@ -140,4 +140,90 @@ void main() {
       expect(fullButton.onPressed, isNull);
     },
   );
+
+  testWidgets(
+    'non-attendee tapping completed card sees SnackBar; attendee opens detail screen with attendee list',
+    (tester) async {
+      final completedWithoutMe = Hangout(
+        id: 'c1',
+        title: 'Morning Yoga',
+        place: 'Quad',
+        startTime: testNow.subtract(const Duration(hours: 2)),
+        durationMinutes: 60,
+        maxPeople: 6,
+        creatorId: 'host1',
+        attendees: [
+          Attendee(
+            userId: 'host1',
+            displayName: 'host1@campus.edu',
+            joinedAt: testNow.subtract(const Duration(hours: 3)),
+          ),
+        ],
+      );
+      final completedWithMe = Hangout(
+        id: 'c2',
+        title: 'Study Jam',
+        place: 'Library',
+        startTime: testNow.subtract(const Duration(hours: 3)),
+        durationMinutes: 60,
+        maxPeople: 6,
+        creatorId: 'host2',
+        attendees: [
+          Attendee(
+            userId: 'host2',
+            displayName: 'host2@campus.edu',
+            joinedAt: testNow.subtract(const Duration(hours: 4)),
+          ),
+          Attendee(
+            userId: 'u1',
+            displayName: 'u1@campus.edu',
+            joinedAt: testNow.subtract(const Duration(hours: 3, minutes: 30)),
+          ),
+        ],
+      );
+
+      final fakeRepo = FakeHangoutRepository(
+        actingUserId: 'u1',
+        now: () => testNow,
+        initialHangouts: [completedWithoutMe, completedWithMe],
+      );
+      addTearDown(fakeRepo.dispose);
+
+      await tester.pumpWidget(
+        buildTestApp(
+          fakeRepo,
+          const AppUser(id: 'u1', email: 'u1@campus.edu', isGuest: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switch to Completed tab.
+      await tester.tap(find.text('Completed'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Morning Yoga'), findsOneWidget);
+      expect(find.text('Study Jam'), findsOneWidget);
+
+      // Non-attendee taps Morning Yoga -> SnackBar, stays on list.
+      await tester.tap(find.text('Morning Yoga'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Only people who joined this hangout can open it.'),
+        findsOneWidget,
+      );
+      expect(find.text('Hangout details'), findsNothing);
+
+      // Attendee taps Study Jam -> navigates to detail screen with attendee list.
+      await tester.tap(find.text('Study Jam'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hangout details'), findsOneWidget);
+      expect(find.text('2 going'), findsOneWidget);
+      expect(find.text('host2@campus.edu'), findsOneWidget);
+      expect(find.text('u1@campus.edu'), findsOneWidget);
+      expect(find.text('Host'), findsOneWidget);
+      expect(find.text('You'), findsOneWidget);
+    },
+  );
 }

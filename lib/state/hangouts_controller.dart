@@ -81,9 +81,8 @@ class HangoutsController extends AsyncNotifier<List<Hangout>> {
 
   Future<List<Hangout>> _fetchWindow(HangoutRepository repository) {
     final now = ref.read(clockProvider)();
-    return repository.fetchUpcoming(
-      from: now.subtract(const Duration(minutes: 1)),
-      to: now.add(const Duration(hours: 6)),
+    return repository.fetchHangouts(
+      from: now.subtract(const Duration(days: 7)),
     );
   }
 
@@ -149,10 +148,18 @@ class HangoutsController extends AsyncNotifier<List<Hangout>> {
   }
 
   Future<void> join(String id) {
+    final user = ref.read(currentUserProvider);
+    final userId = ref.read(currentUserIdProvider);
+    final displayName = user == null
+        ? userId
+        : (!user.isGuest && user.email != null && user.email!.isNotEmpty
+              ? user.email!
+              : 'Guest · ${user.id.length <= 4 ? user.id : user.id.substring(user.id.length - 4)}');
+
     return _mutateMembership(
       id,
-      applyLocal: (hangout, userId, now) =>
-          rules.join(hangout, userId: userId, now: now),
+      applyLocal: (hangout, uid, now) =>
+          rules.join(hangout, userId: uid, now: now, displayName: displayName),
       callRemote: (repository, hangoutId) => repository.join(hangoutId),
     );
   }

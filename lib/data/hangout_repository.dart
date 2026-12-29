@@ -3,10 +3,7 @@ import '../models/new_hangout.dart';
 
 /// Persistence and realtime contract for hangouts.
 abstract interface class HangoutRepository {
-  Future<List<Hangout>> fetchUpcoming({
-    required DateTime from,
-    required DateTime to,
-  });
+  Future<List<Hangout>> fetchHangouts({required DateTime from});
 
   Future<void> create(NewHangout input);
 
