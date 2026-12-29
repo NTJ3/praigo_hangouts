@@ -226,4 +226,54 @@ void main() {
       expect(find.text('You'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'host cancels upcoming hangout from detail screen after confirmation',
+    (tester) async {
+      final myHangout = Hangout(
+        id: 'h1',
+        title: 'Sunset Run',
+        place: 'Lake',
+        startTime: testNow.add(const Duration(minutes: 30)),
+        maxPeople: 4,
+        creatorId: 'host1',
+        attendees: [
+          Attendee(
+            userId: 'host1',
+            displayName: 'host1@campus.edu',
+            joinedAt: testNow.subtract(const Duration(minutes: 5)),
+          ),
+        ],
+      );
+
+      final fakeRepo = FakeHangoutRepository(
+        actingUserId: 'host1',
+        now: () => testNow,
+        initialHangouts: [myHangout],
+      );
+      addTearDown(fakeRepo.dispose);
+
+      await tester.pumpWidget(
+        buildTestApp(
+          fakeRepo,
+          const AppUser(id: 'host1', email: 'host1@campus.edu', isGuest: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sunset Run'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Cancel hangout'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancel hangout?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Cancel hangout'));
+      await tester.pumpAndSettle();
+
+      expect(fakeRepo.cancelCalls, 1);
+      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('Cancel hangout'), findsNothing);
+    },
+  );
 }

@@ -74,6 +74,18 @@ class SupabaseHangoutRepository implements HangoutRepository {
   }
 
   @override
+  Future<void> cancel(String hangoutId) async {
+    try {
+      await _client.rpc<void>(
+        'cancel_hangout',
+        params: {'p_hangout_id': hangoutId},
+      );
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
   Stream<void> changes() {
     late final StreamController<void> controller;
     RealtimeChannel? channel;

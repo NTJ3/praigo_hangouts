@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -112,6 +114,26 @@ class HangoutDetailScreen extends ConsumerWidget {
               ),
             ],
           ),
+          if (status == HangoutStatus.upcoming && isHosted) ...[
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: isPending
+                  ? null
+                  : () =>
+                        unawaited(_confirmAndCancel(context, ref, current.id)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+              ),
+              icon: isPending
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.cancel_outlined),
+              label: const Text('Cancel hangout'),
+            ),
+          ],
           if (status == HangoutStatus.upcoming && !isHosted) ...[
             const SizedBox(height: 20),
             _DetailMembershipButton(
@@ -169,6 +191,37 @@ class HangoutDetailScreen extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+
+  Future<void> _confirmAndCancel(
+    BuildContext context,
+    WidgetRef ref,
+    String hangoutId,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel hangout?'),
+        content: const Text(
+          'Attendees will see that this hangout was cancelled.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Cancel hangout'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await _runAction(
+      context,
+      () => ref.read(hangoutsControllerProvider.notifier).cancel(hangoutId),
     );
   }
 

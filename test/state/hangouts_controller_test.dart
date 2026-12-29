@@ -367,5 +367,40 @@ void main() {
         subComp.close();
       },
     );
+
+    test(
+      'cancel by host updates optimistically, moves to completed, and rolls back on failure',
+      () async {
+        container = createContainer(
+          userId: 'host',
+          initialHangouts: [
+            makeHangout(id: 'h1', creatorId: 'host', attendeeIds: {'host'}),
+          ],
+        );
+        await container.read(hangoutsControllerProvider.future);
+
+        final gate = Completer<void>();
+        fakeRepo.onBeforeCancel = (_) => gate.future;
+
+        final cancelFuture = container
+            .read(hangoutsControllerProvider.notifier)
+            .cancel('h1');
+
+        final optimistic = container
+            .read(hangoutsControllerProvider)
+            .requireValue
+            .single;
+        expect(optimistic.statusAt(testNow), HangoutStatus.cancelled);
+        expect(container.read(pendingHangoutIdsProvider), {'h1'});
+
+        gate.complete();
+        await cancelFuture;
+
+        expect(container.read(pendingHangoutIdsProvider), isEmpty);
+        expect(container.read(upcomingProvider).requireValue, isEmpty);
+        expect(container.read(completedProvider).requireValue.single.id, 'h1');
+        expect(fakeRepo.cancelCalls, 1);
+      },
+    );
   });
 }

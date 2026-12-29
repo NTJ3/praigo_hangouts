@@ -143,5 +143,46 @@ void main() {
         );
       },
     );
+
+    test('11. host can cancel an upcoming hangout', () {
+      final hangout = makeHangout(creatorId: 'host', attendeeIds: {'host'});
+
+      final cancelled = rules.cancel(hangout, userId: 'host', now: now);
+
+      expect(cancelled.cancelledAt, now);
+      expect(cancelled.statusAt(now), HangoutStatus.cancelled);
+    });
+
+    test('12. non-host cannot cancel (NotHostException)', () {
+      final hangout = makeHangout(
+        creatorId: 'host',
+        attendeeIds: {'host', 'u1'},
+      );
+
+      expect(
+        () => rules.cancel(hangout, userId: 'u1', now: now),
+        throwsA(isA<NotHostException>()),
+      );
+    });
+
+    test('13. cannot cancel after start (HangoutStartedException)', () {
+      final started = makeHangout(creatorId: 'host', startTime: now);
+
+      expect(
+        () => rules.cancel(started, userId: 'host', now: now),
+        throwsA(isA<HangoutStartedException>()),
+      );
+    });
+
+    test('14. cannot cancel an already-cancelled hangout', () {
+      final cancelled = makeHangout(
+        creatorId: 'host',
+      ).copyWith(cancelledAt: now.subtract(const Duration(minutes: 1)));
+
+      expect(
+        () => rules.cancel(cancelled, userId: 'host', now: now),
+        throwsA(isA<HangoutCancelledException>()),
+      );
+    });
   });
 }

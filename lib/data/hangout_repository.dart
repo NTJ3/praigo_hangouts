@@ -11,6 +11,8 @@ abstract interface class HangoutRepository {
 
   Future<void> leave(String hangoutId);
 
+  Future<void> cancel(String hangoutId);
+
   /// Emits whenever hangouts or attendees change.
   Stream<void> changes();
 }

@@ -32,11 +32,13 @@ class FakeHangoutRepository implements HangoutRepository {
   int createCalls = 0;
   int joinCalls = 0;
   int leaveCalls = 0;
+  int cancelCalls = 0;
 
   /// Optional test hooks for simulating latency, races, or server errors.
   Future<List<Hangout>> Function({required DateTime from})? onFetch;
   Future<void> Function(String hangoutId)? onBeforeJoin;
   Future<void> Function(String hangoutId)? onBeforeLeave;
+  Future<void> Function(String hangoutId)? onBeforeCancel;
   HangoutException? createError;
 
   @override
@@ -117,6 +119,21 @@ class FakeHangoutRepository implements HangoutRepository {
       throw const HangoutNotFoundException();
     }
     final updated = rules.leave(existing, userId: actingUserId, now: now());
+    _hangouts[hangoutId] = updated;
+    emitChange();
+  }
+
+  @override
+  Future<void> cancel(String hangoutId) async {
+    cancelCalls++;
+    if (onBeforeCancel != null) {
+      await onBeforeCancel!(hangoutId);
+    }
+    final existing = _hangouts[hangoutId];
+    if (existing == null) {
+      throw const HangoutNotFoundException();
+    }
+    final updated = rules.cancel(existing, userId: actingUserId, now: now());
     _hangouts[hangoutId] = updated;
     emitChange();
   }

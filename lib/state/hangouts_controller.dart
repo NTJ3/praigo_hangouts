@@ -173,6 +173,15 @@ class HangoutsController extends AsyncNotifier<List<Hangout>> {
     );
   }
 
+  Future<void> cancel(String id) {
+    return _mutateMembership(
+      id,
+      applyLocal: (hangout, userId, now) =>
+          rules.cancel(hangout, userId: userId, now: now),
+      callRemote: (repository, hangoutId) => repository.cancel(hangoutId),
+    );
+  }
+
   Future<void> _mutateMembership(
     String id, {
     required Hangout Function(Hangout hangout, String userId, DateTime now)

@@ -60,3 +60,22 @@ Hangout leave(
         .toList(growable: false),
   );
 }
+
+/// Pure host-cancel rule matching the server's check order.
+Hangout cancel(
+  Hangout hangout, {
+  required String userId,
+  required DateTime now,
+}) {
+  if (!hangout.isHostedBy(userId)) {
+    throw const NotHostException();
+  }
+  if (hangout.cancelledAt != null) {
+    throw const HangoutCancelledException();
+  }
+  if (hangout.hasStarted(now)) {
+    throw const HangoutStartedException();
+  }
+
+  return hangout.copyWith(cancelledAt: now);
+}
