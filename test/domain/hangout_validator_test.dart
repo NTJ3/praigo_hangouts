@@ -82,12 +82,67 @@ void main() {
       );
     });
 
-    test('duration must be between 15 and 240 minutes inclusive', () {
+    test('duration must be between 15 and 480 minutes inclusive', () {
       expect(HangoutValidator.validateDuration(14), isNotNull);
       expect(HangoutValidator.validateDuration(15), isNull);
-      expect(HangoutValidator.validateDuration(240), isNull);
-      expect(HangoutValidator.validateDuration(241), isNotNull);
+      expect(HangoutValidator.validateDuration(480), isNull);
+      expect(HangoutValidator.validateDuration(481), isNotNull);
     });
+
+    test('end-time picker rolls over midnight and rejects equal start/end over 480 min', () {
+      final lateStart = DateTime(2026, 12, 18, 23, 0); // 11:00 PM
+
+      // Picking 12:30 AM rolls to next day 12:30 AM (90 min -> valid).
+      final rolloverEnd = HangoutValidator.resolvePickedEndTime(
+        startTime: lateStart,
+        hour: 0,
+        minute: 30,
+      );
+      expect(rolloverEnd, DateTime(2026, 12, 19, 0, 30));
+      final rolloverMinutes = rolloverEnd.difference(lateStart).inMinutes;
+      expect(rolloverMinutes, 90);
+      expect(HangoutValidator.validateDuration(rolloverMinutes), isNull);
+
+      // Picking 11:00 PM (equal to start) rolls to next day 11:00 PM (1440 min -> invalid > 480).
+      final equalEnd = HangoutValidator.resolvePickedEndTime(
+        startTime: lateStart,
+        hour: 23,
+        minute: 0,
+      );
+      expect(equalEnd, DateTime(2026, 12, 19, 23, 0));
+      final equalMinutes = equalEnd.difference(lateStart).inMinutes;
+      expect(equalMinutes, 1440);
+      expect(HangoutValidator.validateDuration(equalMinutes), isNotNull);
+    });
+
+    test(
+      'end-time picker rolls over midnight and rejects equal start/end over 480 min',
+      () {
+        final lateStart = DateTime(2026, 12, 18, 23, 0); // 11:00 PM
+
+        // Picking 12:30 AM rolls to next day 12:30 AM (90 min -> valid).
+        final rolloverEnd = HangoutValidator.resolvePickedEndTime(
+          startTime: lateStart,
+          hour: 0,
+          minute: 30,
+        );
+        expect(rolloverEnd, DateTime(2026, 12, 19, 0, 30));
+        final rolloverMinutes = rolloverEnd.difference(lateStart).inMinutes;
+        expect(rolloverMinutes, 90);
+        expect(HangoutValidator.validateDuration(rolloverMinutes), isNull);
+
+        // Picking 11:00 PM (equal to start) rolls to next day 11:00 PM (1440 min -> invalid > 480).
+        final equalEnd = HangoutValidator.resolvePickedEndTime(
+          startTime: lateStart,
+          hour: 23,
+          minute: 0,
+        );
+        expect(equalEnd, DateTime(2026, 12, 19, 23, 0));
+        final equalMinutes = equalEnd.difference(lateStart).inMinutes;
+        expect(equalMinutes, 1440);
+        expect(HangoutValidator.validateDuration(equalMinutes), isNotNull);
+      },
+    );
 
     test(
       'picked time earlier than now rolls over to tomorrow and is validated',

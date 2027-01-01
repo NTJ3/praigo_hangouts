@@ -16,7 +16,7 @@ import 'hangout_card.dart';
 
 enum _FeedMenuAction { signOut }
 
-class FeedScreen extends ConsumerStatefulWidget {
+class FeedScreen extends ConsumerStatefulWidget { 
   const FeedScreen({super.key});
 
   @override
@@ -51,7 +51,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     final user = ref.watch(currentUserProvider);
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Happening soon'),
@@ -87,10 +87,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             ),
           ],
           bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'Upcoming'),
               Tab(text: 'Ongoing'),
               Tab(text: 'Completed'),
+              Tab(text: 'Cancelled'),
             ],
           ),
         ),
@@ -111,6 +114,11 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
               provider: completedProvider,
               emptyMessage: 'No past hangouts yet.',
               emptyIcon: Icons.history,
+            ),
+            _TabHangoutsView(
+              provider: cancelledProvider,
+              emptyMessage: 'No cancelled hangouts',
+              emptyIcon: Icons.cancel_outlined,
             ),
           ],
         ),

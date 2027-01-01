@@ -21,6 +21,7 @@ void main() {
   Hangout makeHangout({
     required String id,
     DateTime? startTime,
+    HangoutStatus status = HangoutStatus.upcoming,
     int maxPeople = 3,
     String creatorId = 'host',
     Set<String> attendeeIds = const {'host'},
@@ -30,6 +31,7 @@ void main() {
       title: 'Hangout $id',
       place: 'Cafe',
       startTime: startTime ?? testNow.add(const Duration(minutes: 30)),
+      status: status,
       maxPeople: maxPeople,
       creatorId: creatorId,
       attendeeIds: attendeeIds,
@@ -284,35 +286,51 @@ void main() {
     );
 
     test(
-      'tab providers sort correctly, place hangouts in the right tab, and update on tick',
+      'tab providers group by stored status and sort correctly in all four tabs',
       () async {
         final upcomingLate = makeHangout(
           id: 'up_late',
           startTime: testNow.add(const Duration(minutes: 40)),
+          status: HangoutStatus.upcoming,
         );
         final upcomingSoon = makeHangout(
           id: 'up_soon',
           startTime: testNow.add(const Duration(minutes: 10)),
+          status: HangoutStatus.upcoming,
         );
         final ongoingEndsLater = makeHangout(
           id: 'on_later',
           startTime: testNow.subtract(const Duration(minutes: 10)),
+          status: HangoutStatus.ongoing,
         ).copyWith(durationMinutes: 60);
         final ongoingEndsSooner = makeHangout(
           id: 'on_sooner',
           startTime: testNow.subtract(const Duration(minutes: 50)),
+          status: HangoutStatus.ongoing,
         ).copyWith(durationMinutes: 60);
         final completedOld = makeHangout(
           id: 'comp_old',
           startTime: testNow.subtract(const Duration(hours: 3)),
+          status: HangoutStatus.completed,
         ).copyWith(durationMinutes: 60);
-        final completedRecent = makeHangout(
-          id: 'comp_recent',
-          startTime: testNow.subtract(const Duration(hours: 2)),
-        ).copyWith(durationMinutes: 60);
-        final cancelledFuture = makeHangout(
-          id: 'cancelled_future',
+        final endedRecent =
+            makeHangout(
+              id: 'ended_recent',
+              startTime: testNow.subtract(const Duration(hours: 2)),
+              status: HangoutStatus.ended,
+            ).copyWith(
+              durationMinutes: 60,
+              endedAt: testNow.subtract(const Duration(hours: 1, minutes: 30)),
+            );
+        final cancelledOlder = makeHangout(
+          id: 'cancelled_older',
           startTime: testNow.add(const Duration(minutes: 20)),
+          status: HangoutStatus.cancelled,
+        ).copyWith(cancelledAt: testNow.subtract(const Duration(minutes: 20)));
+        final cancelledNewer = makeHangout(
+          id: 'cancelled_newer',
+          startTime: testNow.add(const Duration(minutes: 15)),
+          status: HangoutStatus.cancelled,
         ).copyWith(cancelledAt: testNow.subtract(const Duration(minutes: 5)));
 
         container = createContainer(
@@ -322,14 +340,16 @@ void main() {
             ongoingEndsLater,
             ongoingEndsSooner,
             completedOld,
-            completedRecent,
-            cancelledFuture,
+            endedRecent,
+            cancelledOlder,
+            cancelledNewer,
           ],
         );
 
         final subUp = container.listen(upcomingProvider, (_, _) {});
         final subOn = container.listen(ongoingProvider, (_, _) {});
         final subComp = container.listen(completedProvider, (_, _) {});
+        final subCanc = container.listen(cancelledProvider, (_, _) {});
         await container.read(hangoutsControllerProvider.future);
 
         expect(container.read(upcomingProvider).requireValue.map((h) => h.id), [
@@ -342,34 +362,22 @@ void main() {
         ]);
         expect(
           container.read(completedProvider).requireValue.map((h) => h.id),
-          ['cancelled_future', 'comp_recent', 'comp_old'],
+          ['ended_recent', 'comp_old'],
         );
-
-        // Advance clock by 15 min: up_soon becomes ongoing; on_sooner completes.
-        testNow = testNow.add(const Duration(minutes: 15));
-        tickerController.add(1);
-        await Future<void>.delayed(Duration.zero);
-
-        expect(container.read(upcomingProvider).requireValue.map((h) => h.id), [
-          'up_late',
-        ]);
-        expect(container.read(ongoingProvider).requireValue.map((h) => h.id), [
-          'on_later',
-          'up_soon',
-        ]);
         expect(
-          container.read(completedProvider).requireValue.map((h) => h.id),
-          ['cancelled_future', 'on_sooner', 'comp_recent', 'comp_old'],
+          container.read(cancelledProvider).requireValue.map((h) => h.id),
+          ['cancelled_newer', 'cancelled_older'],
         );
 
         subUp.close();
         subOn.close();
         subComp.close();
+        subCanc.close();
       },
     );
 
     test(
-      'cancel by host updates optimistically, moves to completed, and rolls back on failure',
+      'cancel by host updates optimistically and moves to cancelled tab',
       () async {
         container = createContainer(
           userId: 'host',
@@ -390,7 +398,7 @@ void main() {
             .read(hangoutsControllerProvider)
             .requireValue
             .single;
-        expect(optimistic.statusAt(testNow), HangoutStatus.cancelled);
+        expect(optimistic.status, HangoutStatus.cancelled);
         expect(container.read(pendingHangoutIdsProvider), {'h1'});
 
         gate.complete();
@@ -398,8 +406,75 @@ void main() {
 
         expect(container.read(pendingHangoutIdsProvider), isEmpty);
         expect(container.read(upcomingProvider).requireValue, isEmpty);
-        expect(container.read(completedProvider).requireValue.single.id, 'h1');
+        expect(container.read(completedProvider).requireValue, isEmpty);
+        expect(container.read(cancelledProvider).requireValue.single.id, 'h1');
         expect(fakeRepo.cancelCalls, 1);
+      },
+    );
+
+    test(
+      'end by host updates optimistically, moves to completed tab, and rolls back on error',
+      () async {
+        container = createContainer(
+          userId: 'host',
+          initialHangouts: [
+            makeHangout(
+              id: 'h1',
+              creatorId: 'host',
+              attendeeIds: {'host'},
+              startTime: testNow.subtract(const Duration(minutes: 10)),
+            ).copyWith(status: HangoutStatus.ongoing),
+          ],
+        );
+        await container.read(hangoutsControllerProvider.future);
+
+        // 1. Optimistic success path.
+        final gate = Completer<void>();
+        fakeRepo.onBeforeEnd = (_) => gate.future;
+
+        final endFuture = container
+            .read(hangoutsControllerProvider.notifier)
+            .end('h1');
+
+        final optimistic = container
+            .read(hangoutsControllerProvider)
+            .requireValue
+            .single;
+        expect(optimistic.status, HangoutStatus.ended);
+        expect(container.read(pendingHangoutIdsProvider), {'h1'});
+
+        gate.complete();
+        await endFuture;
+
+        expect(container.read(pendingHangoutIdsProvider), isEmpty);
+        expect(container.read(ongoingProvider).requireValue, isEmpty);
+        expect(container.read(completedProvider).requireValue.single.id, 'h1');
+        expect(fakeRepo.endCalls, 1);
+
+        // 2. Rollback path when server rejects end.
+        fakeRepo.putHangout(
+          makeHangout(
+            id: 'h2',
+            creatorId: 'host',
+            attendeeIds: {'host'},
+            startTime: testNow.subtract(const Duration(minutes: 10)),
+          ).copyWith(status: HangoutStatus.ongoing),
+        );
+        await container.read(hangoutsControllerProvider.notifier).refresh();
+        fakeRepo.onBeforeEnd = (_) async =>
+            throw const HangoutNotOngoingException();
+
+        await expectLater(
+          container.read(hangoutsControllerProvider.notifier).end('h2'),
+          throwsA(isA<HangoutNotOngoingException>()),
+        );
+
+        final rolledBack = container
+            .read(hangoutsControllerProvider)
+            .requireValue
+            .firstWhere((h) => h.id == 'h2');
+        expect(rolledBack.status, HangoutStatus.ongoing);
+        expect(container.read(pendingHangoutIdsProvider), isEmpty);
       },
     );
   });

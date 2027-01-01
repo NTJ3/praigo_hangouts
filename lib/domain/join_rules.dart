@@ -1,7 +1,7 @@
 import '../models/hangout.dart';
 import 'hangout_exceptions.dart';
 
-/// Pure join/leave rules shared by optimistic UI updates and the fake repo.
+/// Pure join/leave/cancel/end rules shared by optimistic UI and the fake repo.
 ///
 /// Check order matters so callers receive the most specific feedback first.
 Hangout join(
@@ -10,10 +10,11 @@ Hangout join(
   required DateTime now,
   String? displayName,
 }) {
-  if (hangout.cancelledAt != null) {
+  if (hangout.status == HangoutStatus.cancelled ||
+      hangout.cancelledAt != null) {
     throw const HangoutCancelledException();
   }
-  if (hangout.hasStarted(now)) {
+  if (hangout.status != HangoutStatus.upcoming || hangout.hasStarted(now)) {
     throw const HangoutStartedException();
   }
   if (hangout.isJoinedBy(userId)) {
@@ -41,14 +42,15 @@ Hangout leave(
   required String userId,
   required DateTime now,
 }) {
-  if (hangout.cancelledAt != null) {
+  if (hangout.status == HangoutStatus.cancelled ||
+      hangout.cancelledAt != null) {
     throw const HangoutCancelledException();
+  }
+  if (hangout.status != HangoutStatus.upcoming || hangout.hasStarted(now)) {
+    throw const HangoutStartedException();
   }
   if (hangout.isHostedBy(userId)) {
     throw const CreatorCannotLeaveException();
-  }
-  if (hangout.hasStarted(now)) {
-    throw const HangoutStartedException();
   }
   if (!hangout.isJoinedBy(userId)) {
     throw const NotJoinedException();
@@ -70,12 +72,28 @@ Hangout cancel(
   if (!hangout.isHostedBy(userId)) {
     throw const NotHostException();
   }
-  if (hangout.cancelledAt != null) {
+  if (hangout.status == HangoutStatus.cancelled ||
+      hangout.cancelledAt != null) {
     throw const HangoutCancelledException();
   }
-  if (hangout.hasStarted(now)) {
+  if (hangout.status != HangoutStatus.upcoming || hangout.hasStarted(now)) {
     throw const HangoutStartedException();
   }
 
-  return hangout.copyWith(cancelledAt: now);
+  return hangout.copyWith(status: HangoutStatus.cancelled, cancelledAt: now);
+}
+
+/// Pure host-end rule: allowed while ongoing, or upcoming once start time passed.
+Hangout end(Hangout hangout, {required String userId, required DateTime now}) {
+  if (!hangout.isHostedBy(userId)) {
+    throw const NotHostException();
+  }
+  final isLive =
+      hangout.status == HangoutStatus.ongoing ||
+      (hangout.status == HangoutStatus.upcoming && hangout.hasStarted(now));
+  if (!isLive) {
+    throw const HangoutNotOngoingException();
+  }
+
+  return hangout.copyWith(status: HangoutStatus.ended, endedAt: now);
 }

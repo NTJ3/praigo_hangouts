@@ -24,7 +24,9 @@ class HangoutCard extends ConsumerWidget {
     );
 
     final theme = Theme.of(context);
-    final status = hangout.statusAt(now);
+    final status = hangout.status;
+    final isStarting =
+        status == HangoutStatus.upcoming && hangout.hasStarted(now);
     final isHosted = currentUserId != null && hangout.isHostedBy(currentUserId);
     final isJoined = currentUserId != null && hangout.isJoinedBy(currentUserId);
 
@@ -50,7 +52,7 @@ class HangoutCard extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  if (status == HangoutStatus.upcoming)
+                  if (status == HangoutStatus.upcoming && !isStarting)
                     _SpotsChip(spotsLeft: hangout.spotsLeft)
                   else if (status == HangoutStatus.ongoing)
                     _GoingChip(count: hangout.attendeeCount),
@@ -87,14 +89,18 @@ class HangoutCard extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       switch (status) {
-                        HangoutStatus.upcoming => formatStartTime(
-                          hangout.startTime,
-                          now: now,
-                        ),
+                        HangoutStatus.upcoming =>
+                          isStarting
+                              ? 'Starting…'
+                              : formatStartTime(hangout.startTime, now: now),
                         HangoutStatus.ongoing =>
                           'Live now · ends ${formatEndTime(hangout.endTime)}',
-                        HangoutStatus.completed || HangoutStatus.cancelled =>
-                          formatTimeRange(hangout.startTime, hangout.endTime),
+                        HangoutStatus.completed ||
+                        HangoutStatus.ended ||
+                        HangoutStatus.cancelled => formatTimeRange(
+                          hangout.startTime,
+                          hangout.endTime,
+                        ),
                       },
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w500,
@@ -103,27 +109,31 @@ class HangoutCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   switch (status) {
-                    HangoutStatus.upcoming => _ActionControl(
-                      isHosted: isHosted,
-                      isJoined: isJoined,
-                      isFull: hangout.isFull,
-                      isPending: isPending,
-                      onJoin: () => _handleMembershipAction(
-                        context,
-                        () => ref
-                            .read(hangoutsControllerProvider.notifier)
-                            .join(hangout.id),
-                      ),
-                      onLeave: () => _handleMembershipAction(
-                        context,
-                        () => ref
-                            .read(hangoutsControllerProvider.notifier)
-                            .leave(hangout.id),
-                      ),
-                    ),
+                    HangoutStatus.upcoming =>
+                      isStarting
+                          ? const SizedBox.shrink()
+                          : _ActionControl(
+                              isHosted: isHosted,
+                              isJoined: isJoined,
+                              isFull: hangout.isFull,
+                              isPending: isPending,
+                              onJoin: () => _handleMembershipAction(
+                                context,
+                                () => ref
+                                    .read(hangoutsControllerProvider.notifier)
+                                    .join(hangout.id),
+                              ),
+                              onLeave: () => _handleMembershipAction(
+                                context,
+                                () => ref
+                                    .read(hangoutsControllerProvider.notifier)
+                                    .leave(hangout.id),
+                              ),
+                            ),
                     HangoutStatus.ongoing => const SizedBox.shrink(),
-                    HangoutStatus.completed => const Chip(
-                      label: Text('Ended'),
+                    HangoutStatus.completed ||
+                    HangoutStatus.ended => const Chip(
+                      label: Text('Completed'),
                       visualDensity: VisualDensity.compact,
                     ),
                     HangoutStatus.cancelled => Chip(
@@ -151,9 +161,11 @@ class HangoutCard extends ConsumerWidget {
     required HangoutStatus status,
     required bool isJoined,
   }) {
-    if ((status == HangoutStatus.completed ||
-            status == HangoutStatus.cancelled) &&
-        !isJoined) {
+    final isClosed =
+        status == HangoutStatus.completed ||
+        status == HangoutStatus.ended ||
+        status == HangoutStatus.cancelled;
+    if (isClosed && !isJoined) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(

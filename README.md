@@ -1,17 +1,17 @@
 # PRAiGO: Join a Hangout
-![CI](https://github.com/NTJ3/praigo_hangouts/actions/workflows/ci.yml/badge.svg) ![Tests](https://img.shields.io/badge/tests-52%20passing-brightgreen) ![Flutter](https://img.shields.io/badge/Flutter-3.41.0-02569B?logo=flutter) ![Riverpod](https://img.shields.io/badge/state-Riverpod-0553B1) ![Supabase](https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase)
+![CI](https://github.com/NTJ3/praigo_hangouts/actions/workflows/ci.yml/badge.svg) ![Tests](https://img.shields.io/badge/tests-56%20passing-brightgreen) ![Flutter](https://img.shields.io/badge/Flutter-3.41.0-02569B?logo=flutter) ![Riverpod](https://img.shields.io/badge/state-Riverpod-0553B1) ![Supabase](https://img.shields.io/badge/backend-Supabase-3ECF8E?logo=supabase)
 
 A Flutter mobile app where students see hangouts starting in the next 6 hours, create one, and join or leave with live spot counts.
 Built with Material 3, Riverpod, and Supabase (Auth, Postgres row-locked RPCs, and Realtime).
 
 | Area | What's covered | Tests |
 |---|---|---|
-| Domain: join rules | join/leave/cancel, full, double join, started, host rules, last-spot race, status boundaries | 19 |
-| Domain: validators | title/place/max people/duration, past/too-far start time, midnight rollover, auth form | 13 |
+| Domain: join rules | join/leave/cancel/end, status transitions, lag guard, host rules, last-spot race | 19 |
+| Domain: validators | title/place/max people/duration (15–480), past/too-far start, end-time rollover, auth | 14 |
 | Data | Supabase error mapping | 4 |
-| State | optimistic update/cancel, rollback, double-tap guard, stale refresh ignored, tab sorting | 8 |
-| UI | join updates spots, full disabled, detail attendee gate, host cancel, auth screen flows | 8 |
-| **Total** | | **52** |
+| State | optimistic update/cancel/end, rollback, double-tap guard, stale refresh, 4-tab sorting | 9 |
+| UI | join/leave, Starting… lag, Completed/Cancelled chips, attendee gate, host cancel/end, auth | 10 |
+| **Total** | | **56** |
 
 ---
 
@@ -97,15 +97,23 @@ The publishable key is safe to share because Row Level Security and server-side 
 ## Hangout lifecycle
 
 ```text
-upcoming ──▶ ongoing ──▶ completed
+upcoming ──▶ ongoing ──▶ completed | ended
    │
    └──▶ cancelled
 ```
 
-- **Derived status**: Status is computed from `start_time + duration_minutes` (and `cancelled_at` if cancelled) against the current clock, so no background cron or scheduled database job is needed to transition hangouts from `upcoming` to `ongoing` to `completed`.
-- **Who can open what**:
-  - `upcoming` and `ongoing`: anyone can open the hangout detail screen to see attendees (and join/leave or cancel while upcoming).
-  - `completed` and `cancelled`: only people who joined the hangout (including the host) can open its details; anyone else sees `"Only people who joined this hangout can open it."`.
+- **Stored status & four tabs**: Each hangout has a server-stored `status` (`upcoming`, `ongoing`, `completed`, `ended`, `cancelled`) mapped to four tabs:
+  - **Upcoming**: `upcoming` (ascending by start time)
+  - **Ongoing**: `ongoing` (ascending by end time)
+  - **Completed**: `completed` and `ended` (descending by start time)
+  - **Cancelled**: `cancelled` (descending by `cancelled_at`)
+- **Enforced transitions**: Allowed transitions are enforced in Postgres by a `before update of status` trigger (`invalid_status_transition`) and mirrored in `domain/status_transitions.dart`.
+- **pg_cron + host actions**: A `pg_cron` job advances `upcoming → ongoing` and `ongoing → completed` every minute, while host actions cover `cancel_hangout` (upcoming only) and `end_hangout` (ongoing only).
+- **Cron-lag guard**: `join` and `leave` also check `start_time` against `now` (both locally and in the SQL RPCs), because `pg_cron` runs once a minute and can lag slightly behind wall-clock start time.
+- **Completed vs ended**: `completed` (time elapsed) and `ended` (ended early by host) are stored separately for future analytics on early endings, but share the same `"Completed"` chip in the UI (with `"Ended early by host"` shown on the detail screen for `ended`).
+- **Who can open what**: `upcoming` and `ongoing` hangouts can be opened by anyone; `completed`, `ended`, and `cancelled` hangouts can only be opened by people who joined (including the host).
+
+What's next: see [docs/PENDING.md](docs/PENDING.md).
 
 ### Building together on the call
 
@@ -139,6 +147,7 @@ lib/
     hangout_exceptions.dart
     hangout_validator.dart
     join_rules.dart
+    status_transitions.dart
   models/
     app_user.dart
     hangout.dart
@@ -161,9 +170,9 @@ test/
     supabase_error_mapper_test.dart
   domain/
     auth_validator_test.dart
-    hangout_test.dart
     hangout_validator_test.dart
     join_rules_test.dart
+    status_transitions_test.dart
   fakes/
     fake_auth_repository.dart
     fake_hangout_repository.dart
@@ -196,7 +205,8 @@ test/
 | Start time in the past / more than 6 h ahead | `HangoutValidator.validateStartTime` on client + `before_insert_hangout` trigger on server |
 | Midnight time-picker rollover | `HangoutValidator.resolvePickedTime` rolls earlier picked clock times to tomorrow before applying the 6-hour rule |
 | Time zones (UTC to server) | `SupabaseHangoutRepository` sends `toUtc().toIso8601String()` and parses responses with `.toLocal()` |
-| Hangouts dropping off as time passes | `tickerProvider` (30 s stream) triggers `feedProvider` recomputation to filter `startTime > now` |
+| Hangouts moving between tabs | `pg_cron` advances `status` every minute and Supabase Realtime triggers a silent refresh |
+| Cron lag at start time | `join`/`leave`/`cancel` reject `now >= startTime`; upcoming cards past `startTime` show `"Starting…"` with no Join button |
 
 ---
 
@@ -204,31 +214,31 @@ test/
 
 Tests, static analysis and a format check run on every push via GitHub Actions (`.github/workflows/ci.yml`).
 
-52 tests passing (`flutter test --reporter expanded`, offline with fake repositories and a fixed clock):
+56 tests passing (`flutter test --reporter expanded`, offline with fake repositories and a fixed clock):
 
-- **Domain (`32`)**
-  - `hangout_test.dart` (`5`):
-    - `just before start is upcoming`
-    - `exactly at start is ongoing`
-    - `just before end is ongoing`
-    - `exactly at end is completed`
-    - `cancelled overrides upcoming, ongoing, and completed times`
-  - `join_rules_test.dart` (`14`):
+- **Domain (`33`)**
+  - `status_transitions_test.dart` (`2`):
+    - `HangoutStatus serialization fromDb and toDb round-trip every status`
+    - `canTransition every allowed transition returns true and every other returns false`
+  - `join_rules_test.dart` (`17`):
     - `1. join adds the user and reduces spotsLeft by 1`
     - `2. joining a full hangout throws HangoutFullException and input is unchanged`
     - `3. joining twice throws AlreadyJoinedException`
-    - `4. joining after start throws HangoutStartedException`
+    - `4. joining after start throws HangoutStartedException even if status is still upcoming`
     - `5. leave frees a spot and the same user can join again`
     - `6. leaving when not joined throws NotJoinedException`
     - `7. creator leaving throws CreatorCannotLeaveException`
     - `8. last spot: user A joins successfully, then user B throws HangoutFullException`
     - `9. already joined user on a full hangout gets AlreadyJoinedException`
     - `10. joining or leaving a cancelled hangout throws HangoutCancelledException`
-    - `11. host can cancel an upcoming hangout`
-    - `12. non-host cannot cancel (NotHostException)`
-    - `13. cannot cancel after start (HangoutStartedException)`
-    - `14. cannot cancel an already-cancelled hangout`
-  - `hangout_validator_test.dart` (`10`):
+    - `11. leaving when status is upcoming but start time passed throws HangoutStartedException`
+    - `12. host can cancel an upcoming hangout`
+    - `13. non-host cannot cancel (NotHostException)`
+    - `14. cannot cancel after start or when not upcoming (HangoutStartedException)`
+    - `15. cannot cancel an already-cancelled hangout`
+    - `16. host can end ongoing hangout or upcoming hangout once start time passed`
+    - `17. non-host cannot end hangout and cannot end upcoming/completed/cancelled`
+  - `hangout_validator_test.dart` (`11`):
     - `valid input returns no errors`
     - `empty or whitespace-only title fails`
     - `title over 60 characters fails after trimming`
@@ -237,7 +247,8 @@ Tests, static analysis and a format check run on every push via GitHub Actions (
     - `max people must be between 2 and 50 inclusive`
     - `start time in the past or equal to now fails`
     - `start time more than 6 hours ahead fails`
-    - `duration must be between 15 and 240 minutes inclusive`
+    - `duration must be between 15 and 480 minutes inclusive`
+    - `end-time picker rolls over midnight and rejects equal start/end over 480 min`
     - `picked time earlier than now rolls over to tomorrow and is validated`
   - `auth_validator_test.dart` (`3`):
     - `email requires non-empty valid format`
@@ -249,22 +260,25 @@ Tests, static analysis and a format check run on every push via GitHub Actions (
     - `maps unknown PostgrestException message to UnknownHangoutException`
     - `maps socket and timeout errors to NetworkException`
     - `maps arbitrary unknown errors to UnknownHangoutException`
-- **State (`8`)**
-  - `hangouts_controller_test.dart` (`8`):
+- **State (`9`)**
+  - `hangouts_controller_test.dart` (`9`):
     - `join updates state optimistically before repository future completes`
     - `concurrency: last spot taken before join reaches server rolls back and refreshes full state`
     - `double tap: two rapid join calls trigger exactly one repository call`
     - `silent refresh while join is pending keeps optimistic version`
     - `older fetch response arriving after newer one is ignored`
     - `leave as creator throws locally without calling repository`
-    - `tab providers sort correctly, place hangouts in the right tab, and update on tick`
-    - `cancel by host updates optimistically, moves to completed, and rolls back on failure`
-- **UI & Auth (`8`)**
-  - `feed_screen_test.dart` (`4`):
+    - `tab providers group by stored status and sort correctly in all four tabs`
+    - `cancel by host updates optimistically and moves to cancelled tab`
+    - `end by host updates optimistically, moves to completed tab, and rolls back on error`
+- **UI & Auth (`10`)**
+  - `feed_screen_test.dart` (`6`):
     - `tap Join updates spots chip and button becomes Leave; full hangout button is disabled`
     - `concurrent join conflict shows SnackBar and updates card to Full`
     - `non-attendee tapping completed card sees SnackBar; attendee opens detail screen with attendee list`
+    - `completed and ended render same Completed chip in Completed tab; cancelled shows only in Cancelled tab`
     - `host cancels upcoming hangout from detail screen after confirmation`
+    - `host sees End hangout only on ongoing hangout and confirms early end`
   - `auth_screen_test.dart` (`4`):
     - `tapping Continue as guest calls signInAsGuest once`
     - `submitting Create account with short password shows error and does not call signUp`

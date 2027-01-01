@@ -150,6 +150,7 @@ void main() {
         place: 'Quad',
         startTime: testNow.subtract(const Duration(hours: 2)),
         durationMinutes: 60,
+        status: HangoutStatus.completed,
         maxPeople: 6,
         creatorId: 'host1',
         attendees: [
@@ -166,6 +167,7 @@ void main() {
         place: 'Library',
         startTime: testNow.subtract(const Duration(hours: 3)),
         durationMinutes: 60,
+        status: HangoutStatus.completed,
         maxPeople: 6,
         creatorId: 'host2',
         attendees: [
@@ -228,6 +230,75 @@ void main() {
   );
 
   testWidgets(
+    'completed and ended render same Completed chip in Completed tab; cancelled shows only in Cancelled tab',
+    (tester) async {
+      final completed = Hangout(
+        id: 'c1',
+        title: 'Normal Finish',
+        place: 'Cafe',
+        startTime: testNow.subtract(const Duration(hours: 2)),
+        durationMinutes: 60,
+        status: HangoutStatus.completed,
+        maxPeople: 4,
+        creatorId: 'host',
+        attendeeIds: const {'host'},
+      );
+      final endedEarly = Hangout(
+        id: 'e1',
+        title: 'Early Finish',
+        place: 'Park',
+        startTime: testNow.subtract(const Duration(hours: 1)),
+        durationMinutes: 60,
+        status: HangoutStatus.ended,
+        endedAt: testNow.subtract(const Duration(minutes: 20)),
+        maxPeople: 4,
+        creatorId: 'host',
+        attendeeIds: const {'host'},
+      );
+      final cancelled = Hangout(
+        id: 'x1',
+        title: 'Rained Out',
+        place: 'Court',
+        startTime: testNow.add(const Duration(hours: 1)),
+        status: HangoutStatus.cancelled,
+        cancelledAt: testNow.subtract(const Duration(minutes: 5)),
+        maxPeople: 4,
+        creatorId: 'host',
+        attendeeIds: const {'host'},
+      );
+
+      final fakeRepo = FakeHangoutRepository(
+        actingUserId: 'u1',
+        now: () => testNow,
+        initialHangouts: [completed, endedEarly, cancelled],
+      );
+      addTearDown(fakeRepo.dispose);
+
+      await tester.pumpWidget(
+        buildTestApp(fakeRepo, const AppUser(id: 'u1', isGuest: true)),
+      );
+      await tester.pumpAndSettle();
+
+      // Completed tab shows both completed and ended with "Completed" chip, not cancelled.
+      await tester.tap(find.text('Completed'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Normal Finish'), findsOneWidget);
+      expect(find.text('Early Finish'), findsOneWidget);
+      expect(find.text('Rained Out'), findsNothing);
+      expect(find.widgetWithText(Chip, 'Completed'), findsNWidgets(2));
+
+      // Cancelled tab shows only the cancelled hangout with "Cancelled" chip.
+      await tester.tap(find.text('Cancelled'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rained Out'), findsOneWidget);
+      expect(find.text('Normal Finish'), findsNothing);
+      expect(find.widgetWithText(Chip, 'Cancelled'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'host cancels upcoming hangout from detail screen after confirmation',
     (tester) async {
       final myHangout = Hangout(
@@ -235,6 +306,7 @@ void main() {
         title: 'Sunset Run',
         place: 'Lake',
         startTime: testNow.add(const Duration(minutes: 30)),
+        status: HangoutStatus.upcoming,
         maxPeople: 4,
         creatorId: 'host1',
         attendees: [
@@ -264,6 +336,7 @@ void main() {
       await tester.tap(find.text('Sunset Run'));
       await tester.pumpAndSettle();
 
+      expect(find.text('End hangout'), findsNothing);
       await tester.tap(find.text('Cancel hangout'));
       await tester.pumpAndSettle();
 
@@ -274,6 +347,65 @@ void main() {
       expect(fakeRepo.cancelCalls, 1);
       expect(find.text('Cancelled'), findsOneWidget);
       expect(find.text('Cancel hangout'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'host sees End hangout only on ongoing hangout and confirms early end',
+    (tester) async {
+      final ongoingMine = Hangout(
+        id: 'on1',
+        title: 'Board Games Live',
+        place: 'Student Union',
+        startTime: testNow.subtract(const Duration(minutes: 15)),
+        durationMinutes: 90,
+        status: HangoutStatus.ongoing,
+        maxPeople: 6,
+        creatorId: 'host1',
+        attendees: [
+          Attendee(
+            userId: 'host1',
+            displayName: 'host1@campus.edu',
+            joinedAt: testNow.subtract(const Duration(minutes: 30)),
+          ),
+        ],
+      );
+
+      final fakeRepo = FakeHangoutRepository(
+        actingUserId: 'host1',
+        now: () => testNow,
+        initialHangouts: [ongoingMine],
+      );
+      addTearDown(fakeRepo.dispose);
+
+      await tester.pumpWidget(
+        buildTestApp(
+          fakeRepo,
+          const AppUser(id: 'host1', email: 'host1@campus.edu', isGuest: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Ongoing'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Board Games Live'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('End hangout'), findsOneWidget);
+      expect(find.text('Cancel hangout'), findsNothing);
+
+      await tester.tap(find.text('End hangout'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('End hangout?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'End hangout'));
+      await tester.pumpAndSettle();
+
+      expect(fakeRepo.endCalls, 1);
+      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('Ended early by host'), findsOneWidget);
+      expect(find.text('End hangout'), findsNothing);
     },
   );
 }

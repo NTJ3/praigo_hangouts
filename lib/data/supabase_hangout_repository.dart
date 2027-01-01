@@ -17,12 +17,13 @@ class SupabaseHangoutRepository implements HangoutRepository {
   @override
   Future<List<Hangout>> fetchHangouts({required DateTime from}) async {
     try {
+      final cutoff = from.toUtc().toIso8601String();
       final rows = await _client
           .from('hangouts')
           .select(
-            'id,title,place,start_time,duration_minutes,cancelled_at,max_people,creator_id,hangout_attendees(user_id,display_name,joined_at)',
+            'id,title,place,start_time,duration_minutes,status,ended_at,cancelled_at,max_people,creator_id,hangout_attendees(user_id,display_name,joined_at)',
           )
-          .gte('start_time', from.toUtc().toIso8601String())
+          .or('status.in.(upcoming,ongoing),start_time.gte.$cutoff')
           .order('start_time', ascending: true);
 
       return rows.map(_mapHangout).toList(growable: false);
@@ -86,6 +87,18 @@ class SupabaseHangoutRepository implements HangoutRepository {
   }
 
   @override
+  Future<void> endHangout(String hangoutId) async {
+    try {
+      await _client.rpc<void>(
+        'end_hangout',
+        params: {'p_hangout_id': hangoutId},
+      );
+    } catch (error) {
+      throw mapSupabaseError(error);
+    }
+  }
+
+  @override
   Stream<void> changes() {
     late final StreamController<void> controller;
     RealtimeChannel? channel;
@@ -132,7 +145,9 @@ class SupabaseHangoutRepository implements HangoutRepository {
 
   Hangout _mapHangout(Map<String, dynamic> row) {
     final startTime = DateTime.parse(row['start_time'] as String).toLocal();
+    final endedRaw = row['ended_at'] as String?;
     final cancelledRaw = row['cancelled_at'] as String?;
+    final statusRaw = row['status'] as String?;
     final attendeesRaw = row['hangout_attendees'] as List<dynamic>? ?? const [];
     final attendees = attendeesRaw.whereType<Map<String, dynamic>>().map((
       attendee,
@@ -153,6 +168,10 @@ class SupabaseHangoutRepository implements HangoutRepository {
       place: row['place'] as String,
       startTime: startTime,
       durationMinutes: (row['duration_minutes'] as num?)?.toInt() ?? 60,
+      status: statusRaw == null
+          ? HangoutStatus.upcoming
+          : HangoutStatus.fromDb(statusRaw),
+      endedAt: endedRaw == null ? null : DateTime.parse(endedRaw).toLocal(),
       cancelledAt: cancelledRaw == null
           ? null
           : DateTime.parse(cancelledRaw).toLocal(),

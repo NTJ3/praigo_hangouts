@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../../domain/hangout_validator.dart';
 import '../../state/create_hangout_controller.dart';
+import '../widgets/time_formatting.dart';
 
 class CreateHangoutScreen extends ConsumerStatefulWidget {
   const CreateHangoutScreen({super.key});
@@ -131,20 +132,36 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
               runSpacing: 8,
               children: [
                 for (final option in const [
+                  (minutes: 15, label: '15 min'),
                   (minutes: 30, label: '30 min'),
                   (minutes: 60, label: '1 h'),
                   (minutes: 120, label: '2 h'),
-                  (minutes: 180, label: '3 h'),
                 ])
                   ChoiceChip(
                     label: Text(option.label),
-                    selected: formState.durationMinutes == option.minutes,
+                    selected:
+                        !formState.hasCustomEndTime &&
+                        formState.durationMinutes == option.minutes,
                     onSelected: formState.isSubmitting
                         ? null
                         : (_) =>
                               controller.selectDurationMinutes(option.minutes),
                   ),
+                ActionChip(
+                  avatar: const Icon(Icons.access_time, size: 18),
+                  label: const Text('Pick end time'),
+                  onPressed: formState.isSubmitting
+                      ? null
+                      : () => unawaited(_pickCustomEndTime(formState.endTime)),
+                ),
               ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Ends ${formatEndTime(formState.endTime)} · ${formatDurationLabel(formState.durationMinutes)}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             if (formState.errors.durationMinutes != null) ...[
               const SizedBox(height: 4),
@@ -254,6 +271,17 @@ class _CreateHangoutScreenState extends ConsumerState<CreateHangoutScreen> {
     ref
         .read(createHangoutControllerProvider.notifier)
         .selectPickedTime(hour: picked.hour, minute: picked.minute);
+  }
+
+  Future<void> _pickCustomEndTime(DateTime currentEnd) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(currentEnd),
+    );
+    if (!mounted || picked == null) return;
+    ref
+        .read(createHangoutControllerProvider.notifier)
+        .selectPickedEndTime(hour: picked.hour, minute: picked.minute);
   }
 
   Future<void> _submit() async {

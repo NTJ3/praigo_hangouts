@@ -17,6 +17,8 @@ void main() {
         'hangout_cancelled': HangoutCancelledException,
         'not_host': NotHostException,
         'already_cancelled': AlreadyCancelledException,
+        'invalid_status_transition': InvalidStatusTransitionException,
+        'not_ongoing': HangoutNotOngoingException,
         'creator_cannot_leave': CreatorCannotLeaveException,
         'not_found': HangoutNotFoundException,
         'not_authenticated': NotAuthenticatedException,

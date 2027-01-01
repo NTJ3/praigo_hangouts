@@ -12,12 +12,18 @@ void main() {
     String creatorId = 'host',
     Set<String> attendeeIds = const {'host'},
     DateTime? startTime,
+    HangoutStatus status = HangoutStatus.upcoming,
+    DateTime? cancelledAt,
+    DateTime? endedAt,
   }) {
     return Hangout(
       id: 'h1',
       title: 'Coffee run',
       place: 'Blue Bottle',
       startTime: startTime ?? futureStart,
+      status: status,
+      cancelledAt: cancelledAt,
+      endedAt: endedAt,
       maxPeople: maxPeople,
       creatorId: creatorId,
       attendeeIds: attendeeIds,
@@ -59,14 +65,28 @@ void main() {
       );
     });
 
-    test('4. joining after start throws HangoutStartedException', () {
-      final started = makeHangout(startTime: now);
+    test(
+      '4. joining after start throws HangoutStartedException even if status is still upcoming',
+      () {
+        final laggedUpcoming = makeHangout(
+          startTime: now,
+          status: HangoutStatus.upcoming,
+        );
+        final ongoing = makeHangout(
+          startTime: now.subtract(const Duration(minutes: 5)),
+          status: HangoutStatus.ongoing,
+        );
 
-      expect(
-        () => rules.join(started, userId: 'u1', now: now),
-        throwsA(isA<HangoutStartedException>()),
-      );
-    });
+        expect(
+          () => rules.join(laggedUpcoming, userId: 'u1', now: now),
+          throwsA(isA<HangoutStartedException>()),
+        );
+        expect(
+          () => rules.join(ongoing, userId: 'u1', now: now),
+          throwsA(isA<HangoutStartedException>()),
+        );
+      },
+    );
 
     test('5. leave frees a spot and the same user can join again', () {
       final joined = makeHangout(maxPeople: 2, attendeeIds: {'host', 'u1'});
@@ -131,7 +151,9 @@ void main() {
       () {
         final cancelled = makeHangout(
           attendeeIds: {'host', 'u1'},
-        ).copyWith(cancelledAt: now.subtract(const Duration(minutes: 1)));
+          status: HangoutStatus.cancelled,
+          cancelledAt: now.subtract(const Duration(minutes: 1)),
+        );
 
         expect(
           () => rules.join(cancelled, userId: 'u2', now: now),
@@ -144,16 +166,32 @@ void main() {
       },
     );
 
-    test('11. host can cancel an upcoming hangout', () {
+    test(
+      '11. leaving when status is upcoming but start time passed throws HangoutStartedException',
+      () {
+        final lagged = makeHangout(
+          attendeeIds: {'host', 'u1'},
+          startTime: now,
+          status: HangoutStatus.upcoming,
+        );
+
+        expect(
+          () => rules.leave(lagged, userId: 'u1', now: now),
+          throwsA(isA<HangoutStartedException>()),
+        );
+      },
+    );
+
+    test('12. host can cancel an upcoming hangout', () {
       final hangout = makeHangout(creatorId: 'host', attendeeIds: {'host'});
 
       final cancelled = rules.cancel(hangout, userId: 'host', now: now);
 
+      expect(cancelled.status, HangoutStatus.cancelled);
       expect(cancelled.cancelledAt, now);
-      expect(cancelled.statusAt(now), HangoutStatus.cancelled);
     });
 
-    test('12. non-host cannot cancel (NotHostException)', () {
+    test('13. non-host cannot cancel (NotHostException)', () {
       final hangout = makeHangout(
         creatorId: 'host',
         attendeeIds: {'host', 'u1'},
@@ -165,24 +203,95 @@ void main() {
       );
     });
 
-    test('13. cannot cancel after start (HangoutStartedException)', () {
-      final started = makeHangout(creatorId: 'host', startTime: now);
+    test(
+      '14. cannot cancel after start or when not upcoming (HangoutStartedException)',
+      () {
+        final lagged = makeHangout(
+          creatorId: 'host',
+          startTime: now,
+          status: HangoutStatus.upcoming,
+        );
+        final ongoing = makeHangout(
+          creatorId: 'host',
+          startTime: now.subtract(const Duration(minutes: 5)),
+          status: HangoutStatus.ongoing,
+        );
 
-      expect(
-        () => rules.cancel(started, userId: 'host', now: now),
-        throwsA(isA<HangoutStartedException>()),
-      );
-    });
+        expect(
+          () => rules.cancel(lagged, userId: 'host', now: now),
+          throwsA(isA<HangoutStartedException>()),
+        );
+        expect(
+          () => rules.cancel(ongoing, userId: 'host', now: now),
+          throwsA(isA<HangoutStartedException>()),
+        );
+      },
+    );
 
-    test('14. cannot cancel an already-cancelled hangout', () {
+    test('15. cannot cancel an already-cancelled hangout', () {
       final cancelled = makeHangout(
         creatorId: 'host',
-      ).copyWith(cancelledAt: now.subtract(const Duration(minutes: 1)));
+        status: HangoutStatus.cancelled,
+        cancelledAt: now.subtract(const Duration(minutes: 1)),
+      );
 
       expect(
         () => rules.cancel(cancelled, userId: 'host', now: now),
         throwsA(isA<HangoutCancelledException>()),
       );
     });
+
+    test(
+      '16. host can end ongoing hangout or upcoming hangout once start time passed',
+      () {
+        final ongoing = makeHangout(
+          creatorId: 'host',
+          startTime: now.subtract(const Duration(minutes: 10)),
+          status: HangoutStatus.ongoing,
+        );
+        final laggedUpcoming = makeHangout(
+          creatorId: 'host',
+          startTime: now,
+          status: HangoutStatus.upcoming,
+        );
+
+        final ended1 = rules.end(ongoing, userId: 'host', now: now);
+        expect(ended1.status, HangoutStatus.ended);
+        expect(ended1.endedAt, now);
+
+        final ended2 = rules.end(laggedUpcoming, userId: 'host', now: now);
+        expect(ended2.status, HangoutStatus.ended);
+        expect(ended2.endedAt, now);
+      },
+    );
+
+    test(
+      '17. non-host cannot end hangout and cannot end upcoming/completed/cancelled',
+      () {
+        final ongoing = makeHangout(
+          creatorId: 'host',
+          startTime: now.subtract(const Duration(minutes: 10)),
+          status: HangoutStatus.ongoing,
+        );
+        final upcoming = makeHangout(creatorId: 'host');
+        final completed = makeHangout(
+          creatorId: 'host',
+          status: HangoutStatus.completed,
+        );
+
+        expect(
+          () => rules.end(ongoing, userId: 'u1', now: now),
+          throwsA(isA<NotHostException>()),
+        );
+        expect(
+          () => rules.end(upcoming, userId: 'host', now: now),
+          throwsA(isA<HangoutNotOngoingException>()),
+        );
+        expect(
+          () => rules.end(completed, userId: 'host', now: now),
+          throwsA(isA<HangoutNotOngoingException>()),
+        );
+      },
+    );
   });
 }

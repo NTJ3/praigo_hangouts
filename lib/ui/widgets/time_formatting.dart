@@ -31,6 +31,15 @@ String formatTimeRange(DateTime startTime, DateTime endTime) {
   return '$start – $end';
 }
 
+/// Formats duration in minutes as e.g. "45 min", "1 h", or "1 h 15 min".
+String formatDurationLabel(int minutes) {
+  final hours = minutes ~/ 60;
+  final mins = minutes % 60;
+  if (hours == 0) return '$mins min';
+  if (mins == 0) return '$hours h';
+  return '$hours h $mins min';
+}
+
 /// Formats spots left text for the hangout card badge.
 String formatSpotsLeft(int spotsLeft) {
   if (spotsLeft <= 0) return 'Full';

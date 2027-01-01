@@ -43,7 +43,9 @@ class HangoutDetailScreen extends ConsumerWidget {
     }
 
     final current = hangout;
-    final status = current.statusAt(now);
+    final status = current.status;
+    final isStarting =
+        status == HangoutStatus.upcoming && current.hasStarted(now);
     final isHosted = currentUserId != null && current.isHostedBy(currentUserId);
     final isJoined = currentUserId != null && current.isJoinedBy(currentUserId);
     final theme = Theme.of(context);
@@ -68,6 +70,15 @@ class HangoutDetailScreen extends ConsumerWidget {
               _StatusChip(status: status),
             ],
           ),
+          if (status == HangoutStatus.ended) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Ended early by host',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
@@ -114,13 +125,23 @@ class HangoutDetailScreen extends ConsumerWidget {
               ),
             ],
           ),
-          if (status == HangoutStatus.upcoming && isHosted) ...[
+          if (status == HangoutStatus.upcoming && isHosted && !isStarting) ...[
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: isPending
                   ? null
-                  : () =>
-                        unawaited(_confirmAndCancel(context, ref, current.id)),
+                  : () => unawaited(
+                      _confirmAction(
+                        context,
+                        title: 'Cancel hangout?',
+                        message:
+                            'Attendees will see that this hangout was cancelled.',
+                        confirmLabel: 'Cancel hangout',
+                        onConfirm: () => ref
+                            .read(hangoutsControllerProvider.notifier)
+                            .cancel(current.id),
+                      ),
+                    ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: theme.colorScheme.error,
               ),
@@ -134,7 +155,37 @@ class HangoutDetailScreen extends ConsumerWidget {
               label: const Text('Cancel hangout'),
             ),
           ],
-          if (status == HangoutStatus.upcoming && !isHosted) ...[
+          if (status == HangoutStatus.ongoing && isHosted) ...[
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: isPending
+                  ? null
+                  : () => unawaited(
+                      _confirmAction(
+                        context,
+                        title: 'End hangout?',
+                        message:
+                            'This will mark the hangout as ended for all attendees.',
+                        confirmLabel: 'End hangout',
+                        onConfirm: () => ref
+                            .read(hangoutsControllerProvider.notifier)
+                            .end(current.id),
+                      ),
+                    ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+              ),
+              icon: isPending
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.stop_circle_outlined),
+              label: const Text('End hangout'),
+            ),
+          ],
+          if (status == HangoutStatus.upcoming && !isHosted && !isStarting) ...[
             const SizedBox(height: 20),
             _DetailMembershipButton(
               isJoined: isJoined,
@@ -194,18 +245,18 @@ class HangoutDetailScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmAndCancel(
-    BuildContext context,
-    WidgetRef ref,
-    String hangoutId,
-  ) async {
+  Future<void> _confirmAction(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required Future<void> Function() onConfirm,
+  }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Cancel hangout?'),
-        content: const Text(
-          'Attendees will see that this hangout was cancelled.',
-        ),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -213,16 +264,13 @@ class HangoutDetailScreen extends ConsumerWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Cancel hangout'),
+            child: Text(confirmLabel),
           ),
         ],
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await _runAction(
-      context,
-      () => ref.read(hangoutsControllerProvider.notifier).cancel(hangoutId),
-    );
+    await _runAction(context, onConfirm);
   }
 
   Future<void> _runAction(
@@ -259,8 +307,8 @@ class _StatusChip extends StatelessWidget {
         Colors.green.shade100,
         Colors.green.shade900,
       ),
-      HangoutStatus.completed => (
-        'Ended',
+      HangoutStatus.completed || HangoutStatus.ended => (
+        'Completed',
         theme.colorScheme.surfaceContainerHighest,
         theme.colorScheme.onSurfaceVariant,
       ),

@@ -38,6 +38,15 @@ final class AlreadyCancelledException extends HangoutException {
     : super('This hangout is already cancelled.');
 }
 
+final class InvalidStatusTransitionException extends HangoutException {
+  const InvalidStatusTransitionException()
+    : super('This action is not allowed right now.');
+}
+
+final class HangoutNotOngoingException extends HangoutException {
+  const HangoutNotOngoingException() : super("This hangout isn't live.");
+}
+
 final class CreatorCannotLeaveException extends HangoutException {
   const CreatorCannotLeaveException()
     : super("Hosts can't leave their own hangout.");

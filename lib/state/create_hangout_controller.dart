@@ -13,6 +13,7 @@ class CreateHangoutState {
     required this.startTime,
     this.selectedQuickMinutes = 30,
     this.durationMinutes = 60,
+    this.hasCustomEndTime = false,
     this.maxPeople = 4,
     this.isSubmitting = false,
     this.errors = const HangoutValidationErrors(),
@@ -22,16 +23,20 @@ class CreateHangoutState {
   final DateTime startTime;
   final int? selectedQuickMinutes;
   final int durationMinutes;
+  final bool hasCustomEndTime;
   final int maxPeople;
   final bool isSubmitting;
   final HangoutValidationErrors errors;
   final String? serverError;
+
+  DateTime get endTime => startTime.add(Duration(minutes: durationMinutes));
 
   CreateHangoutState copyWith({
     DateTime? startTime,
     int? selectedQuickMinutes,
     bool clearQuickMinutes = false,
     int? durationMinutes,
+    bool? hasCustomEndTime,
     int? maxPeople,
     bool? isSubmitting,
     HangoutValidationErrors? errors,
@@ -44,6 +49,7 @@ class CreateHangoutState {
           ? null
           : (selectedQuickMinutes ?? this.selectedQuickMinutes),
       durationMinutes: durationMinutes ?? this.durationMinutes,
+      hasCustomEndTime: hasCustomEndTime ?? this.hasCustomEndTime,
       maxPeople: maxPeople ?? this.maxPeople,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       errors: errors ?? this.errors,
@@ -60,6 +66,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
     return CreateHangoutState(
       startTime: now.add(const Duration(minutes: 30)),
       selectedQuickMinutes: 30,
+      durationMinutes: 60,
       maxPeople: 4,
     );
   }
@@ -74,6 +81,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
         title: state.errors.title,
         place: state.errors.place,
         maxPeople: state.errors.maxPeople,
+        durationMinutes: state.errors.durationMinutes,
       ),
     );
   }
@@ -93,6 +101,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
         title: state.errors.title,
         place: state.errors.place,
         maxPeople: state.errors.maxPeople,
+        durationMinutes: state.errors.durationMinutes,
       ),
     );
   }
@@ -100,12 +109,34 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
   void selectDurationMinutes(int minutes) {
     state = state.copyWith(
       durationMinutes: minutes,
+      hasCustomEndTime: false,
       clearServerError: true,
       errors: HangoutValidationErrors(
         title: state.errors.title,
         place: state.errors.place,
         startTime: state.errors.startTime,
         maxPeople: state.errors.maxPeople,
+      ),
+    );
+  }
+
+  void selectPickedEndTime({required int hour, required int minute}) {
+    final resolvedEnd = HangoutValidator.resolvePickedEndTime(
+      startTime: state.startTime,
+      hour: hour,
+      minute: minute,
+    );
+    final duration = resolvedEnd.difference(state.startTime).inMinutes;
+    state = state.copyWith(
+      durationMinutes: duration,
+      hasCustomEndTime: true,
+      clearServerError: true,
+      errors: HangoutValidationErrors(
+        title: state.errors.title,
+        place: state.errors.place,
+        startTime: state.errors.startTime,
+        maxPeople: state.errors.maxPeople,
+        durationMinutes: HangoutValidator.validateDuration(duration),
       ),
     );
   }
@@ -128,6 +159,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
         title: state.errors.title,
         place: state.errors.place,
         startTime: state.errors.startTime,
+        durationMinutes: state.errors.durationMinutes,
       ),
     );
   }
@@ -140,6 +172,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
         place: state.errors.place,
         maxPeople: state.errors.maxPeople,
         startTime: state.errors.startTime,
+        durationMinutes: state.errors.durationMinutes,
       ),
     );
   }
@@ -152,6 +185,7 @@ class CreateHangoutController extends Notifier<CreateHangoutState> {
         title: state.errors.title,
         maxPeople: state.errors.maxPeople,
         startTime: state.errors.startTime,
+        durationMinutes: state.errors.durationMinutes,
       ),
     );
   }

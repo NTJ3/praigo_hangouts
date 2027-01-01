@@ -31,7 +31,7 @@ class HangoutValidator {
   static const int minPeople = 2;
   static const int maxPeopleLimit = 50;
   static const int minDurationMinutes = 15;
-  static const int maxDurationMinutes = 240;
+  static const int maxDurationMinutes = 480;
   static const Duration maxLeadTime = Duration(hours: 6);
 
   static String? validateTitle(String raw) {
@@ -98,6 +98,34 @@ class HangoutValidator {
       return DateTime(now.year, now.month, now.day + 1, hour, minute);
     }
     return todayCandidate;
+  }
+
+  /// Resolves a picked end wall-clock time relative to [startTime].
+  ///
+  /// If the picked end clock time is earlier than or equal to [startTime],
+  /// it rolls over to the next day.
+  static DateTime resolvePickedEndTime({
+    required DateTime startTime,
+    required int hour,
+    required int minute,
+  }) {
+    final sameDay = DateTime(
+      startTime.year,
+      startTime.month,
+      startTime.day,
+      hour,
+      minute,
+    );
+    if (!sameDay.isAfter(startTime)) {
+      return DateTime(
+        startTime.year,
+        startTime.month,
+        startTime.day + 1,
+        hour,
+        minute,
+      );
+    }
+    return sameDay;
   }
 
   static HangoutValidationErrors validate({

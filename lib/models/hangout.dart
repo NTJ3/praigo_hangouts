@@ -1,6 +1,25 @@
 import 'dart:math' as math;
 
-enum HangoutStatus { upcoming, ongoing, completed, cancelled }
+enum HangoutStatus {
+  upcoming,
+  ongoing,
+  completed,
+  ended,
+  cancelled;
+
+  static HangoutStatus fromDb(String value) {
+    return switch (value) {
+      'upcoming' => HangoutStatus.upcoming,
+      'ongoing' => HangoutStatus.ongoing,
+      'completed' => HangoutStatus.completed,
+      'ended' => HangoutStatus.ended,
+      'cancelled' => HangoutStatus.cancelled,
+      _ => throw ArgumentError.value(value, 'value', 'Unknown HangoutStatus'),
+    };
+  }
+
+  String toDb() => name;
+}
 
 /// An immutable hangout attendee entry.
 class Attendee {
@@ -43,12 +62,17 @@ class Hangout {
     required this.place,
     required DateTime startTime,
     this.durationMinutes = 60,
+    this.status = HangoutStatus.upcoming,
+    DateTime? endedAt,
     DateTime? cancelledAt,
     required this.maxPeople,
     required this.creatorId,
     List<Attendee>? attendees,
     Set<String>? attendeeIds,
   }) : startTime = startTime.isUtc ? startTime.toLocal() : startTime,
+       endedAt = endedAt == null
+           ? null
+           : (endedAt.isUtc ? endedAt.toLocal() : endedAt),
        cancelledAt = cancelledAt == null
            ? null
            : (cancelledAt.isUtc ? cancelledAt.toLocal() : cancelledAt),
@@ -72,12 +96,19 @@ class Hangout {
   final DateTime startTime;
   final int durationMinutes;
 
+  /// Server-stored lifecycle status.
+  final HangoutStatus status;
+
+  /// Local timestamp when the host ended the hangout early.
+  final DateTime? endedAt;
+
   /// Local cancellation timestamp if cancelled by the host.
   final DateTime? cancelledAt;
   final int maxPeople;
   final String creatorId;
   final List<Attendee> attendees;
 
+  /// Display end time computed from [startTime] + [durationMinutes].
   DateTime get endTime => startTime.add(Duration(minutes: durationMinutes));
 
   Set<String> get attendeeIds => {for (final a in attendees) a.userId};
@@ -94,19 +125,15 @@ class Hangout {
 
   bool hasStarted(DateTime now) => !now.isBefore(startTime);
 
-  HangoutStatus statusAt(DateTime now) {
-    if (cancelledAt != null) return HangoutStatus.cancelled;
-    if (now.isBefore(startTime)) return HangoutStatus.upcoming;
-    if (now.isBefore(endTime)) return HangoutStatus.ongoing;
-    return HangoutStatus.completed;
-  }
-
   Hangout copyWith({
     String? id,
     String? title,
     String? place,
     DateTime? startTime,
     int? durationMinutes,
+    HangoutStatus? status,
+    DateTime? endedAt,
+    bool clearEndedAt = false,
     DateTime? cancelledAt,
     bool clearCancelledAt = false,
     int? maxPeople,
@@ -139,6 +166,8 @@ class Hangout {
       place: place ?? this.place,
       startTime: resolvedStart,
       durationMinutes: durationMinutes ?? this.durationMinutes,
+      status: status ?? this.status,
+      endedAt: clearEndedAt ? null : (endedAt ?? this.endedAt),
       cancelledAt: clearCancelledAt ? null : (cancelledAt ?? this.cancelledAt),
       maxPeople: maxPeople ?? this.maxPeople,
       creatorId: creatorId ?? this.creatorId,
@@ -155,6 +184,8 @@ class Hangout {
         other.place == place &&
         other.startTime == startTime &&
         other.durationMinutes == durationMinutes &&
+        other.status == status &&
+        other.endedAt == endedAt &&
         other.cancelledAt == cancelledAt &&
         other.maxPeople == maxPeople &&
         other.creatorId == creatorId &&
@@ -168,6 +199,8 @@ class Hangout {
     place,
     startTime,
     durationMinutes,
+    status,
+    endedAt,
     cancelledAt,
     maxPeople,
     creatorId,

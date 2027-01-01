@@ -33,12 +33,14 @@ class FakeHangoutRepository implements HangoutRepository {
   int joinCalls = 0;
   int leaveCalls = 0;
   int cancelCalls = 0;
+  int endCalls = 0;
 
   /// Optional test hooks for simulating latency, races, or server errors.
   Future<List<Hangout>> Function({required DateTime from})? onFetch;
   Future<void> Function(String hangoutId)? onBeforeJoin;
   Future<void> Function(String hangoutId)? onBeforeLeave;
   Future<void> Function(String hangoutId)? onBeforeCancel;
+  Future<void> Function(String hangoutId)? onBeforeEnd;
   HangoutException? createError;
 
   @override
@@ -49,7 +51,12 @@ class FakeHangoutRepository implements HangoutRepository {
       return customFetch(from: from);
     }
     return _hangouts.values
-        .where((h) => !h.startTime.isBefore(from))
+        .where(
+          (h) =>
+              h.status == HangoutStatus.upcoming ||
+              h.status == HangoutStatus.ongoing ||
+              !h.startTime.isBefore(from),
+        )
         .toList(growable: false)
       ..sort((a, b) => a.startTime.compareTo(b.startTime));
   }
@@ -75,6 +82,7 @@ class FakeHangoutRepository implements HangoutRepository {
       place: input.place.trim(),
       startTime: input.startTime,
       durationMinutes: input.durationMinutes,
+      status: HangoutStatus.upcoming,
       maxPeople: input.maxPeople,
       creatorId: actingUserId,
       attendees: [
@@ -134,6 +142,21 @@ class FakeHangoutRepository implements HangoutRepository {
       throw const HangoutNotFoundException();
     }
     final updated = rules.cancel(existing, userId: actingUserId, now: now());
+    _hangouts[hangoutId] = updated;
+    emitChange();
+  }
+
+  @override
+  Future<void> endHangout(String hangoutId) async {
+    endCalls++;
+    if (onBeforeEnd != null) {
+      await onBeforeEnd!(hangoutId);
+    }
+    final existing = _hangouts[hangoutId];
+    if (existing == null) {
+      throw const HangoutNotFoundException();
+    }
+    final updated = rules.end(existing, userId: actingUserId, now: now());
     _hangouts[hangoutId] = updated;
     emitChange();
   }
